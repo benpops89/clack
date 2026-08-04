@@ -75,10 +75,18 @@ func (m *Model) startLesson() {
 	m.screen = screenPractice
 }
 
-// finishLesson computes results, persists, and moves to the results screen.
+// finishLesson computes results, persists, checks for unlocks, and moves to
+// the results screen.
 func (m *Model) finishLesson() {
 	m.result = m.runner.Result()
 	store.MergeLesson(m.data, m.runner.Stats(), m.result)
+	if m.data.Settings.Mode == "exercise" {
+		unlocked := engine.UnlockedSet(m.data.Settings.Unlocked)
+		if next, ok := engine.NextLetter(unlocked, m.keyMap(), m.data.Settings.TargetWPM); ok {
+			m.data.Settings.Unlocked = string(append(unlocked, next))
+			m.unlocked = next
+		}
+	}
 	_ = store.Save(m.data)
 	m.screen = screenResults
 }
@@ -94,6 +102,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updatePractice(msg)
 		case screenResults:
 			return m.updateResults(msg)
+		case screenProgress:
+			return m.updateProgress(msg)
 		}
 	}
 	return m, nil
@@ -105,6 +115,8 @@ func (m *Model) View() string {
 		return m.viewPractice()
 	case screenResults:
 		return m.viewResults()
+	case screenProgress:
+		return m.viewProgress()
 	}
 	return ""
 }

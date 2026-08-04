@@ -12,6 +12,9 @@ func (m *Model) updatePractice(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.Type {
 	case tea.KeyCtrlC:
 		return m, tea.Quit
+	case tea.KeyCtrlP:
+		m.screen = screenProgress
+		return m, nil
 	case tea.KeyTab:
 		if m.data.Settings.Mode == "exercise" {
 			m.data.Settings.Mode = "practice"

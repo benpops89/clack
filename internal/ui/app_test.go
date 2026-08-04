@@ -4,7 +4,9 @@ import (
 	"math/rand"
 	"strings"
 	"testing"
+	"time"
 
+	"clack/internal/engine"
 	"clack/internal/store"
 
 	"github.com/charmbracelet/bubbletea"
@@ -81,5 +83,59 @@ func TestModeToggle(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	if m.data.Settings.Mode != "exercise" {
 		t.Fatalf("mode = %q, want exercise", m.data.Settings.Mode)
+	}
+}
+
+func TestUnlockOnConfidentStats(t *testing.T) {
+	t.Setenv("CLACK_DATA_DIR", t.TempDir())
+	d, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Settings.LessonLen = 12
+	for _, c := range engine.InitialLetters() {
+		d.Keys[string(c)] = engine.KeyStats{
+			Key:     string(c),
+			Samples: 50,
+			Elapsed: 15 * time.Second,
+			Speed:   40,
+		}
+	}
+	m := &Model{data: d, rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m.startLesson()
+	guard := 0
+	for m.screen != screenResults {
+		pressRune(t, m, m.runner.Target())
+		guard++
+		if guard > 200 {
+			t.Fatal("lesson did not finish")
+		}
+	}
+	if m.unlocked != 'o' {
+		t.Fatalf("unlocked = %q, want %q", m.unlocked, 'o')
+	}
+	if !strings.Contains(m.data.Settings.Unlocked, "o") {
+		t.Fatal("expected 'o' persisted in unlocked settings")
+	}
+	if !strings.Contains(m.View(), "Unlocked") {
+		t.Fatal("expected unlock toast on results view")
+	}
+}
+
+func TestProgressView(t *testing.T) {
+	m := testModel(t)
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlP})
+	if m.screen != screenProgress {
+		t.Fatal("expected progress screen")
+	}
+	v := m.View()
+	for _, s := range []string{"Key progress", "unlocked", "locked"} {
+		if !strings.Contains(v, s) {
+			t.Fatalf("progress view missing %q", s)
+		}
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.screen != screenPractice {
+		t.Fatal("expected back to practice")
 	}
 }

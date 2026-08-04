@@ -14,6 +14,8 @@ func (m *Model) updateResults(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case tea.KeyEnter:
 		m.startLesson()
+	case tea.KeyCtrlP:
+		m.screen = screenProgress
 	case tea.KeyEsc:
 		m.screen = screenPractice
 	}
@@ -31,6 +33,9 @@ func (m *Model) viewResults() string {
 	for _, k := range m.worstKeys(3) {
 		ks := m.data.Keys[k]
 		fmt.Fprintf(&b, "  %s: %.0f%% errors\n", k, float64(ks.Errors)/float64(ks.Samples)*100)
+	}
+	if m.unlocked != 0 {
+		b.WriteString("\n" + m.styles.title.Render("Unlocked: "+string(m.unlocked)) + "\n")
 	}
 	b.WriteString("\n" + m.styles.footer.Render("enter next lesson · ctrl+p progress · ctrl+c quit"))
 	return b.String()
