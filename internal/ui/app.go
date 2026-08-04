@@ -23,6 +23,7 @@ const (
 // Model is the root Bubble Tea model.
 type Model struct {
 	data     *store.Data
+	profile  engine.LayoutProfile
 	screen   screen
 	rnd      *rand.Rand
 	runner   *engine.Runner
@@ -41,9 +42,10 @@ func New() tea.Model {
 		d = store.DefaultData()
 	}
 	return &Model{
-		data:   d,
-		rnd:    rand.New(rand.NewSource(time.Now().UnixNano())),
-		styles: DefaultStyles(),
+		data:    d,
+		profile: engine.DefaultLayout(),
+		rnd:     rand.New(rand.NewSource(time.Now().UnixNano())),
+		styles:  DefaultStyles(),
 	}
 }
 
@@ -63,9 +65,12 @@ func (m *Model) keyMap() engine.KeyMap {
 
 // startLesson builds a fresh lesson from the current settings and stats.
 func (m *Model) startLesson() {
-	unlocked := engine.UnlockedSet(m.data.Settings.Unlocked)
+	if m.profile.ID == "" {
+		m.profile = engine.DefaultLayout()
+	}
+	unlocked := m.profile.UnlockedKeys(m.data.Settings.Unlocked)
 	weights := engine.ComputeWeights(unlocked, m.keyMap(), m.data.Settings.Mode)
-	gen := engine.NewGenerator(wordlist.Words(), unlocked, weights, m.rnd)
+	gen := engine.NewGenerator(wordlist.Words(), unlocked, weights, engine.TokenMode(m.data.Settings.TokenMode), m.rnd)
 	m.words = gen.Lesson(m.data.Settings.LessonLen)
 	m.runner = engine.NewRunner(m.words, m.keyMap())
 	m.unlocked = 0
@@ -78,10 +83,10 @@ func (m *Model) finishLesson() {
 	m.result = m.runner.Result()
 	store.MergeLesson(m.data, m.runner.Stats(), m.result)
 	if m.data.Settings.Mode == "exercise" {
-		unlocked := engine.UnlockedSet(m.data.Settings.Unlocked)
-		if next, ok := engine.NextLetter(unlocked, m.keyMap(), m.data.Settings.TargetWPM); ok {
-			m.data.Settings.Unlocked = string(append(unlocked, next))
-			m.unlocked = next
+		unlocked := m.profile.UnlockedKeys(m.data.Settings.Unlocked)
+		if next, ok := m.profile.NextUnlockGroup(unlocked, m.keyMap(), m.data.Settings.TargetWPM); ok {
+			m.data.Settings.Unlocked = string(next)
+			m.unlocked = next[len(unlocked)]
 		}
 	}
 	_ = store.Save(m.data)

@@ -20,17 +20,17 @@ func (m *Model) updateProgress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) viewProgress() string {
-	unlocked := engine.UnlockedSet(m.data.Settings.Unlocked)
+	if m.profile.ID == "" {
+		m.profile = engine.DefaultLayout()
+	}
 	var b strings.Builder
 	b.WriteString(m.styles.title.Render("Key progress") + "\n\n")
 	b.WriteString("key  samples  errors  wpm  conf  state\n")
-	for _, c := range engine.LetterFreq {
+	for _, c := range m.profile.AllKeys() {
 		ks := m.data.Keys[string(c)]
 		state := "locked"
-		for _, u := range unlocked {
-			if u == c {
-				state = "unlocked"
-			}
+		if m.profile.IsUnlocked(m.data.Settings.Unlocked, c) {
+			state = "unlocked"
 		}
 		fmt.Fprintf(&b, "%s   %6d  %5d  %4.0f  %3.0f%%  %s\n",
 			string(c), ks.Samples, ks.Errors, ks.Speed,

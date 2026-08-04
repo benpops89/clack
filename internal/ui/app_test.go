@@ -20,7 +20,7 @@ func testModel(t *testing.T) *Model {
 		t.Fatal(err)
 	}
 	d.Settings.LessonLen = 12
-	m := &Model{data: d, rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
 	m.startLesson()
 	return m
 }
@@ -130,7 +130,7 @@ func TestUnlockOnConfidentStats(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settings.LessonLen = 12
-	for _, c := range engine.InitialLetters() {
+	for _, c := range engine.DefaultLayout().InitialKeys() {
 		d.Keys[string(c)] = engine.KeyStats{
 			Key:     string(c),
 			Samples: 50,
@@ -138,7 +138,7 @@ func TestUnlockOnConfidentStats(t *testing.T) {
 			Speed:   40,
 		}
 	}
-	m := &Model{data: d, rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
 	m.startLesson()
 	guard := 0
 	for m.screen != screenResults {
@@ -148,11 +148,11 @@ func TestUnlockOnConfidentStats(t *testing.T) {
 			t.Fatal("lesson did not finish")
 		}
 	}
-	if m.unlocked != 'o' {
-		t.Fatalf("unlocked = %q, want %q", m.unlocked, 'o')
+	if m.unlocked != 'q' {
+		t.Fatalf("unlocked = %q, want %q", m.unlocked, 'q')
 	}
-	if !strings.Contains(m.data.Settings.Unlocked, "o") {
-		t.Fatal("expected 'o' persisted in unlocked settings")
+	if !strings.Contains(m.data.Settings.Unlocked, "qwfpbjluy") {
+		t.Fatal("expected top-row keys persisted in unlocked settings")
 	}
 	if !strings.Contains(m.View(), "Unlocked") {
 		t.Fatal("expected unlock toast on results view")
@@ -199,5 +199,55 @@ func TestRenderSpacesAsDots(t *testing.T) {
 	m := testModel(t)
 	if !strings.Contains(m.renderText(), "·") {
 		t.Fatal("expected spaces rendered as dots")
+	}
+}
+
+func TestTokenModeCyclesAndPersistsImmediately(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CLACK_DATA_DIR", dir)
+	d := store.DefaultData()
+	d.Settings.LessonLen = 12
+	if err := store.Save(d); err != nil {
+		t.Fatal(err)
+	}
+	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m.startLesson()
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlL})
+	if m.data.Settings.TokenMode != engine.TokenShort {
+		t.Fatalf("mode = %q, want short", m.data.Settings.TokenMode)
+	}
+	loaded, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Settings.TokenMode != engine.TokenShort {
+		t.Fatalf("saved mode = %q, want short", loaded.Settings.TokenMode)
+	}
+}
+
+func TestProfileStartsOnHomeRowAndUnlocksTopGroup(t *testing.T) {
+	t.Setenv("CLACK_DATA_DIR", t.TempDir())
+	d, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Settings.LessonLen = 12
+	d.Settings.Unlocked = "arstgmneio"
+	for _, c := range []byte("arstgmneio") {
+		d.Keys[string(c)] = engine.KeyStats{Key: string(c), Samples: 100, Errors: 1, Speed: 40}
+	}
+	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m.startLesson()
+	m.finishLesson()
+	if !strings.Contains(m.data.Settings.Unlocked, "qwfpbjluy") {
+		t.Fatalf("top row was not unlocked: %q", m.data.Settings.Unlocked)
+	}
+}
+
+func TestPracticeViewShowsTokenMode(t *testing.T) {
+	m := testModel(t)
+	m.width, m.height = 80, 24
+	if !strings.Contains(m.viewPractice(), "bigrams") {
+		t.Fatal("practice view does not show token mode")
 	}
 }

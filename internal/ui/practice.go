@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"clack/internal/engine"
+	"clack/internal/store"
+
 	"github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
@@ -14,6 +17,11 @@ func (m *Model) updatePractice(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case tea.KeyCtrlP:
 		m.screen = screenProgress
+		return m, nil
+	case tea.KeyCtrlL:
+		m.data.Settings.TokenMode = engine.NextTokenMode(engine.TokenMode(m.data.Settings.TokenMode))
+		_ = store.Save(m.data)
+		m.startLesson()
 		return m, nil
 	case tea.KeyTab:
 		if m.data.Settings.Mode == "exercise" {
@@ -49,12 +57,12 @@ func (m *Model) viewPractice() string {
 	r := m.runner.Result()
 	var b strings.Builder
 	b.WriteString(m.styles.header.Render(fmt.Sprintf(
-		"%s · target %d · %d wpm · %.0f%% acc",
-		m.data.Settings.Mode, m.data.Settings.LessonLen, int(r.WPM), r.Accuracy*100,
+		"%s · %s · target %d · %d wpm · %.0f%% acc",
+		m.data.Settings.Mode, m.data.Settings.TokenMode, m.data.Settings.LessonLen, int(r.WPM), r.Accuracy*100,
 	)))
 	b.WriteString("\n\n")
 	b.WriteString(m.renderText())
-	b.WriteString("\n" + m.styles.footer.Render("Tab mode · ctrl+p progress · ctrl+c quit"))
+	b.WriteString("\n" + m.styles.footer.Render("ctrl+l length · Tab weighting · ctrl+p progress · ctrl+c quit"))
 	if m.width <= 0 || m.height <= 0 {
 		return b.String()
 	}
