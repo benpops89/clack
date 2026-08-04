@@ -75,6 +75,14 @@ func (m *Model) startLesson() {
 	m.screen = screenPractice
 }
 
+// finishLesson computes results, persists, and moves to the results screen.
+func (m *Model) finishLesson() {
+	m.result = m.runner.Result()
+	store.MergeLesson(m.data, m.runner.Stats(), m.result)
+	_ = store.Save(m.data)
+	m.screen = screenResults
+}
+
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -84,6 +92,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch m.screen {
 		case screenPractice:
 			return m.updatePractice(msg)
+		case screenResults:
+			return m.updateResults(msg)
 		}
 	}
 	return m, nil
@@ -93,6 +103,8 @@ func (m *Model) View() string {
 	switch m.screen {
 	case screenPractice:
 		return m.viewPractice()
+	case screenResults:
+		return m.viewResults()
 	}
 	return ""
 }

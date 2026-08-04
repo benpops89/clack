@@ -1,0 +1,85 @@
+package ui
+
+import (
+	"math/rand"
+	"strings"
+	"testing"
+
+	"clack/internal/store"
+
+	"github.com/charmbracelet/bubbletea"
+)
+
+func testModel(t *testing.T) *Model {
+	t.Helper()
+	t.Setenv("CLACK_DATA_DIR", t.TempDir())
+	d, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Settings.LessonLen = 12
+	m := &Model{data: d, rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m.startLesson()
+	return m
+}
+
+func pressRune(t *testing.T, m *Model, b byte) {
+	t.Helper()
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{rune(b)}})
+}
+
+func TestTypingCompletesLesson(t *testing.T) {
+	m := testModel(t)
+	guard := 0
+	for m.screen != screenResults {
+		pressRune(t, m, m.runner.Target())
+		guard++
+		if guard > 200 {
+			t.Fatal("lesson did not finish")
+		}
+	}
+	if len(m.data.History) != 1 {
+		t.Fatalf("history length = %d, want 1", len(m.data.History))
+	}
+	total := 0
+	for _, ks := range m.data.Keys {
+		total += ks.Samples
+	}
+	if total < 12 {
+		t.Fatalf("total samples = %d, want >= 12 (all lesson chars typed)", total)
+	}
+	if !strings.Contains(m.View(), "Lesson complete") {
+		t.Fatal("expected results view after lesson")
+	}
+}
+
+func TestErrorKeepsPosition(t *testing.T) {
+	m := testModel(t)
+	target := m.runner.Target()
+	wrong := byte('z')
+	if wrong == target {
+		wrong = 'y'
+	}
+	pressRune(t, m, wrong)
+	if m.runner.Target() != target {
+		t.Fatal("wrong key must not advance the cursor")
+	}
+	if m.runner.Stats().Get(string(target)).Errors != 1 {
+		t.Fatal("expected one error recorded on the target key")
+	}
+	if !m.lastErr {
+		t.Fatal("expected error state for red rendering")
+	}
+}
+
+func TestModeToggle(t *testing.T) {
+	m := testModel(t)
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.data.Settings.Mode != "practice" {
+		t.Fatalf("mode = %q, want practice", m.data.Settings.Mode)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.data.Settings.Mode != "exercise" {
+		t.Fatalf("mode = %q, want exercise", m.data.Settings.Mode)
+	}
+}

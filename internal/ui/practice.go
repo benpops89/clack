@@ -9,8 +9,29 @@ import (
 )
 
 func (m *Model) updatePractice(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if msg.Type == tea.KeyCtrlC {
+	switch msg.Type {
+	case tea.KeyCtrlC:
 		return m, tea.Quit
+	case tea.KeyTab:
+		if m.data.Settings.Mode == "exercise" {
+			m.data.Settings.Mode = "practice"
+		} else {
+			m.data.Settings.Mode = "exercise"
+		}
+		m.startLesson()
+		return m, nil
+	case tea.KeyRunes:
+		if len(msg.Runes) == 1 {
+			b := msg.Runes[0]
+			if (b >= 'a' && b <= 'z') || b == ' ' {
+				target := m.runner.Target()
+				m.runner.Press(byte(b))
+				m.lastErr = target != 0 && byte(b) != target
+				if m.runner.Done() {
+					m.finishLesson()
+				}
+			}
+		}
 	}
 	return m, nil
 }
