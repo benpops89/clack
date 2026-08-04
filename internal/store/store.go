@@ -14,10 +14,12 @@ const MaxHistory = 50
 
 // Settings are user-tunable trainer options, persisted with the stats.
 type Settings struct {
-	TargetWPM float64 `json:"target_wpm"`
-	LessonLen int     `json:"lesson_len"`
-	Mode      string  `json:"mode"`
-	Unlocked  string  `json:"unlocked"`
+	TargetWPM float64          `json:"target_wpm"`
+	LessonLen int              `json:"lesson_len"`
+	Mode      string           `json:"mode"`
+	LayoutID  string           `json:"layout_id"`
+	TokenMode engine.TokenMode `json:"token_mode"`
+	Unlocked  string           `json:"unlocked"`
 }
 
 // Data is the entire persisted state.
@@ -31,12 +33,15 @@ type Data struct {
 // DefaultData returns fresh state with sane defaults.
 func DefaultData() *Data {
 	return &Data{
-		Version: 1,
+		Version: 2,
 		Keys:    map[string]engine.KeyStats{},
 		Settings: Settings{
 			TargetWPM: engine.TargetWPM,
 			LessonLen: engine.DefaultLessonLen,
 			Mode:      "exercise",
+			LayoutID:  engine.DefaultLayout().ID,
+			TokenMode: engine.TokenBigrams,
+			Unlocked:  string(engine.DefaultLayout().InitialKeys()),
 		},
 		History: []engine.SessionStats{},
 	}
@@ -92,7 +97,34 @@ func Load() (*Data, error) {
 	if d.History == nil {
 		d.History = []engine.SessionStats{}
 	}
+	Normalize(&d)
 	return &d, nil
+}
+
+// Normalize upgrades persisted settings to the current built-in profile and
+// token-mode defaults. It preserves compatible statistics and history.
+func Normalize(d *Data) bool {
+	changed := false
+	profile := engine.DefaultLayout()
+	if d.Version < 2 {
+		d.Version = 2
+		changed = true
+	}
+	if d.Settings.LayoutID != profile.ID {
+		d.Settings.LayoutID = profile.ID
+		d.Settings.Unlocked = string(profile.InitialKeys())
+		changed = true
+	}
+	if !engine.ValidTokenMode(d.Settings.TokenMode) {
+		d.Settings.TokenMode = engine.TokenBigrams
+		changed = true
+	}
+	validUnlocked := string(profile.UnlockedKeys(d.Settings.Unlocked))
+	if validUnlocked != d.Settings.Unlocked {
+		d.Settings.Unlocked = validUnlocked
+		changed = true
+	}
+	return changed
 }
 
 // Save writes the stats file atomically (temp file + rename).
