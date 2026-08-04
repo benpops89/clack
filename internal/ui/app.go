@@ -1,0 +1,98 @@
+// Package ui implements the Bubble Tea front end over the engine.
+package ui
+
+import (
+	"math/rand"
+	"time"
+
+	"clack/internal/engine"
+	"clack/internal/store"
+	"clack/internal/wordlist"
+
+	"github.com/charmbracelet/bubbletea"
+)
+
+type screen int
+
+const (
+	screenPractice screen = iota
+	screenResults
+	screenProgress
+)
+
+// Model is the root Bubble Tea model.
+type Model struct {
+	data     *store.Data
+	screen   screen
+	rnd      *rand.Rand
+	runner   *engine.Runner
+	words    []string
+	result   engine.SessionStats
+	unlocked byte // 0 = none; set when a key unlocks at lesson end
+	lastErr  bool // true while the current char is showing an error
+	styles   Styles
+	width    int
+	height   int
+}
+
+// New loads persisted state and returns the app model.
+func New() tea.Model {
+	d, err := store.Load()
+	if err != nil {
+		d = store.DefaultData()
+	}
+	return &Model{
+		data:   d,
+		rnd:    rand.New(rand.NewSource(time.Now().UnixNano())),
+		styles: DefaultStyles(),
+	}
+}
+
+func (m *Model) Init() tea.Cmd {
+	m.startLesson()
+	return tea.HideCursor
+}
+
+func (m *Model) keyMap() engine.KeyMap {
+	km := make(engine.KeyMap, len(m.data.Keys))
+	for k, v := range m.data.Keys {
+		c := v
+		km[k] = &c
+	}
+	return km
+}
+
+// startLesson builds a fresh lesson from the current settings and stats.
+func (m *Model) startLesson() {
+	model := engine.Train(wordlist.Words())
+	unlocked := engine.UnlockedSet(m.data.Settings.Unlocked)
+	weights := engine.ComputeWeights(unlocked, m.keyMap(), m.data.Settings.Mode)
+	gen := engine.NewGenerator(model, unlocked, weights, m.rnd)
+	m.words = gen.Lesson(m.data.Settings.LessonLen)
+	m.runner = engine.NewRunner(m.words, m.keyMap())
+	m.unlocked = 0
+	m.lastErr = false
+	m.screen = screenPractice
+}
+
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+		return m, nil
+	case tea.KeyMsg:
+		switch m.screen {
+		case screenPractice:
+			return m.updatePractice(msg)
+		}
+	}
+	return m, nil
+}
+
+func (m *Model) View() string {
+	switch m.screen {
+	case screenPractice:
+		return m.viewPractice()
+	}
+	return ""
+}
