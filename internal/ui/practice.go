@@ -23,20 +23,28 @@ func (m *Model) updatePractice(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.startLesson()
 		return m, nil
+	case tea.KeySpace:
+		m.press(' ')
+		return m, nil
 	case tea.KeyRunes:
 		if len(msg.Runes) == 1 {
 			b := msg.Runes[0]
 			if (b >= 'a' && b <= 'z') || b == ' ' {
-				target := m.runner.Target()
-				m.runner.Press(byte(b))
-				m.lastErr = target != 0 && byte(b) != target
-				if m.runner.Done() {
-					m.finishLesson()
-				}
+				m.press(byte(b))
 			}
 		}
 	}
 	return m, nil
+}
+
+// press feeds a keystroke to the runner and tracks error state.
+func (m *Model) press(b byte) {
+	target := m.runner.Target()
+	m.runner.Press(b)
+	m.lastErr = target != 0 && b != target
+	if m.runner.Done() {
+		m.finishLesson()
+	}
 }
 
 func (m *Model) viewPractice() string {
@@ -54,11 +62,18 @@ func (m *Model) viewPractice() string {
 
 // renderText lays out the lesson words wrapped to the terminal width and
 // colors completed text, the current character (red when lastErr), and the
-// remaining text.
+// remaining text. Spaces render as dots (·) like keybr.
 func (m *Model) renderText() string {
 	width := m.width - 4
 	if width < 20 {
 		width = 20
+	}
+	// display renders a token: spaces become dots.
+	display := func(t string) string {
+		if t == " " {
+			return "·"
+		}
+		return t
 	}
 	var tokens []string
 	for i, w := range m.words {
@@ -93,17 +108,22 @@ func (m *Model) renderText() string {
 		for _, t := range toks {
 			switch {
 			case idx+len(t) <= pos:
-				out.WriteString(m.styles.done.Render(t))
+				out.WriteString(m.styles.done.Render(display(t)))
 			case idx >= pos:
-				out.WriteString(m.styles.rest.Render(t))
+				out.WriteString(m.styles.rest.Render(display(t)))
 			default:
 				off := pos - idx
 				if off > 0 {
-					out.WriteString(m.styles.done.Render(t[:off]))
+					out.WriteString(m.styles.done.Render(display(t[:off])))
 				}
-				out.WriteString(current.Render(t[off : off+1]))
+				// The current char occupies one cell; a space token shows as a dot.
+				cur := display(t)
+				if t != " " {
+					cur = cur[off : off+1]
+				}
+				out.WriteString(current.Render(cur))
 				if off+1 < len(t) {
-					out.WriteString(m.styles.rest.Render(t[off+1:]))
+					out.WriteString(m.styles.rest.Render(display(t[off+1:])))
 				}
 			}
 			idx += len(t)

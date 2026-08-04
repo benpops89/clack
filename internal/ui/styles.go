@@ -18,8 +18,8 @@ func DefaultStyles() Styles {
 	return Styles{
 		header:  lipgloss.NewStyle().Foreground(lipgloss.Color("250")),
 		done:    lipgloss.NewStyle().Foreground(lipgloss.Color("15")),
-		current: lipgloss.NewStyle().Bold(true).Background(lipgloss.Color("45")).Foreground(lipgloss.Color("0")),
-		error:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("196")),
+		current: lipgloss.NewStyle().Bold(true).Underline(true).Foreground(lipgloss.Color("45")),
+		error:   lipgloss.NewStyle().Bold(true).Underline(true).Foreground(lipgloss.Color("196")),
 		rest:    lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
 		footer:  lipgloss.NewStyle().Foreground(lipgloss.Color("245")),
 		title:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("45")),

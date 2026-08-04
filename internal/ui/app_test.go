@@ -139,3 +139,28 @@ func TestProgressView(t *testing.T) {
 		t.Fatal("expected back to practice")
 	}
 }
+
+func TestSpaceAdvancesBetweenWords(t *testing.T) {
+	m := testModel(t)
+	if len(m.words) < 2 {
+		t.Fatal("test lesson must have at least two words")
+	}
+	for _, c := range m.words[0] {
+		pressRune(t, m, byte(c))
+	}
+	if m.runner.Target() != ' ' {
+		t.Fatalf("Target() = %q, want space between words", m.runner.Target())
+	}
+	// bubbletea delivers the space key as KeySpace, not KeyRunes.
+	m.Update(tea.KeyMsg{Type: tea.KeySpace})
+	if m.runner.Target() != byte(m.words[1][0]) {
+		t.Fatalf("Target() = %q, want first char %q of next word", m.runner.Target(), m.words[1][0])
+	}
+}
+
+func TestRenderSpacesAsDots(t *testing.T) {
+	m := testModel(t)
+	if !strings.Contains(m.renderText(), "·") {
+		t.Fatal("expected spaces rendered as dots")
+	}
+}
