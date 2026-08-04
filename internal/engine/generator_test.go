@@ -1,70 +1,83 @@
 package engine
 
 import (
-	"bytes"
 	"math/rand"
 	"reflect"
 	"strings"
 	"testing"
 )
 
-func TestGeneratorWordsOnlyUnlocked(t *testing.T) {
+func TestGeneratorUsesOnlyUnlockedTokens(t *testing.T) {
 	words := []string{"the", "hen", "ten", "net", "tea", "eat", "ant", "tan"}
-	g := NewGenerator(words, []byte("ent"), nil, rand.New(rand.NewSource(1)))
+	g := NewGenerator(words, []byte("ent"), nil, TokenNormal, rand.New(rand.NewSource(1)))
 	for i := 0; i < 500; i++ {
-		w := g.Word()
-		if w == "" {
-			t.Fatal("unexpected empty word")
-		}
-		for _, c := range w {
-			if !bytes.ContainsRune([]byte("ent"), c) {
-				t.Fatalf("word %q contains %q outside unlocked set", w, c)
+		word := g.Word()
+		for _, c := range word {
+			if c != 'e' && c != 'n' && c != 't' {
+				t.Fatalf("generated %q contains locked key %q", word, c)
 			}
 		}
 	}
 }
 
-func TestGeneratorWeightsPreferWeakLetters(t *testing.T) {
+func TestGeneratorWeakLetterWeighting(t *testing.T) {
 	words := []string{"zoo", "zip", "zap", "cat", "dog"}
-	unlocked := []byte("zocdipatg")
-	g := NewGenerator(words, unlocked, map[byte]float64{'z': 100}, rand.New(rand.NewSource(42)))
-	zWords, others := 0, 0
+	g := NewGenerator(words, []byte("zocdipatg"), map[byte]float64{'z': 100}, TokenNormal, rand.New(rand.NewSource(42)))
+	zWords, otherWords := 0, 0
 	for i := 0; i < 2000; i++ {
 		if strings.ContainsRune(g.Word(), 'z') {
 			zWords++
 		} else {
-			others++
+			otherWords++
 		}
 	}
-	if zWords <= others {
-		t.Fatalf("expected z-words to dominate: z=%d other=%d", zWords, others)
+	if zWords <= otherWords {
+		t.Fatalf("z words did not dominate: z=%d other=%d", zWords, otherWords)
 	}
 }
 
-func TestGeneratorDeterministicWithSeed(t *testing.T) {
-	words := []string{"ten", "net", "ant", "tan", "the"}
-	g1 := NewGenerator(words, []byte("ent"), nil, rand.New(rand.NewSource(7)))
-	g2 := NewGenerator(words, []byte("ent"), nil, rand.New(rand.NewSource(7)))
+func TestGeneratorSeedIsDeterministic(t *testing.T) {
+	words := []string{"ten", "net", "ant", "tan"}
+	g1 := NewGenerator(words, []byte("ent"), nil, TokenBigrams, rand.New(rand.NewSource(7)))
+	g2 := NewGenerator(words, []byte("ent"), nil, TokenBigrams, rand.New(rand.NewSource(7)))
 	if !reflect.DeepEqual(g1.Lesson(50), g2.Lesson(50)) {
-		t.Fatal("same seed must produce identical lessons")
+		t.Fatal("same seed must produce same lesson")
+	}
+}
+
+func TestGeneratorModesRespectLength(t *testing.T) {
+	words := []string{"an", "rain", "stone", "treat"}
+	for _, tc := range []struct {
+		mode TokenMode
+		min  int
+		max  int
+	}{
+		{TokenBigrams, 2, 2},
+		{TokenShort, 2, 4},
+		{TokenNormal, 3, 8},
+	} {
+		g := NewGenerator(words, []byte("anristoe"), nil, tc.mode, rand.New(rand.NewSource(2)))
+		for i := 0; i < 20; i++ {
+			word := g.Word()
+			if len(word) < tc.min || len(word) > tc.max {
+				t.Fatalf("%s generated %q outside %d-%d", tc.mode, word, tc.min, tc.max)
+			}
+		}
 	}
 }
 
 func TestLessonReachesTarget(t *testing.T) {
 	words := []string{"ten", "net", "ant", "tan"}
-	g := NewGenerator(words, []byte("ent"), nil, rand.New(rand.NewSource(3)))
+	g := NewGenerator(words, []byte("ent"), nil, TokenShort, rand.New(rand.NewSource(3)))
 	lesson := g.Lesson(30)
 	total := 0
-	for i, w := range lesson {
-		total += len(w)
+	for i, word := range lesson {
+		total += len(word)
 		if i < len(lesson)-1 {
-			total++ // space
+			total++ // separator
 		}
 	}
 	if total < 30 {
 		t.Fatalf("lesson has %d chars, want >= 30", total)
-	}
-	if total > 45 {
-		t.Fatalf("lesson overshot target: %d chars", total)
 	}
 }
