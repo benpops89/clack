@@ -90,7 +90,7 @@ Session stats (duration, chars typed, errors, WPM, accuracy) are computed per le
 
 **Unlock:** start with the top ~7 letters by frequency. A new letter unlocks when every unlocked key is confident (target speed reached, low error rate, min samples). Thresholds are exposed as tunable constants. Unlocking surfaces as a toast on the results screen ("Unlocked: S") and as more keys in the progress view. No explicit level UI.
 
-**Modes** (toggle with `m`):
+**Modes** (toggle with `Tab`):
 - *Exercise* (default): adaptive weights + current-key boost — the core keybr loop
 - *Practice*: balanced weights over the unlocked set
 
@@ -100,8 +100,8 @@ The keybr model: the cursor advances only on the correct character; a wrong pres
 
 ## UI Screens
 
-1. **Practice screen** — header with mode, target, live WPM/accuracy; 2–3 lines of lesson text (typed-correct = normal, errors = red, current position highlighted, completed text scrolls up); footer hints (`m` mode, `p` progress, `q` quit). Lesson ends when the target length is typed.
-2. **Results screen** — session WPM/accuracy/errors, top-3 worst keys, "Unlocked: X" toast if applicable. `enter` → next lesson, `p` → progress. Stats saved on entry to this screen.
+1. **Practice screen** — header with mode, target, live WPM/accuracy; 2–3 lines of lesson text (typed-correct = normal, errors = red, current position highlighted, completed text scrolls up); footer hints (`Tab` mode, `ctrl+p` progress, `ctrl+c` quit). Bare letters a–z and space always type — commands live on Tab/ctrl+ keys so they never collide with unlocked letters. Lesson ends when the target length is typed.
+2. **Results screen** — session WPM/accuracy/errors, top-3 worst keys, "Unlocked: X" toast if applicable. `enter` → next lesson, `ctrl+p` → progress. Stats saved on entry to this screen.
 3. **Progress screen** — table of all keys: samples, error rate, speed, confidence, unlocked/locked. Esc/`p` back.
 
 ## Error Handling
