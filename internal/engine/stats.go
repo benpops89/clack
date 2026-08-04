@@ -1,0 +1,85 @@
+package engine
+
+import "time"
+
+// Tunable thresholds and defaults.
+const (
+	MinSamples       = 50
+	MaxErrorRate     = 0.04
+	TargetWPM        = 35.0
+	DefaultLessonLen = 300
+)
+
+// KeyStats tracks per-key typing performance across all sessions.
+type KeyStats struct {
+	Key     string
+	Samples int // successful presses with this key as target
+	Errors  int // wrong presses made while this key was the target
+	Elapsed time.Duration
+	Speed   float64
+}
+
+// KeyMap maps a key string ("a"-"z", " ") to its stats.
+type KeyMap map[string]*KeyStats
+
+// Get returns the stats for key, creating the entry if missing.
+func (km KeyMap) Get(key string) *KeyStats {
+	if km[key] == nil {
+		km[key] = &KeyStats{Key: key}
+	}
+	return km[key]
+}
+
+// CloneKeys deep-copies a KeyMap.
+func CloneKeys(km KeyMap) KeyMap {
+	out := make(KeyMap, len(km))
+	for k, v := range km {
+		c := *v
+		out[k] = &c
+	}
+	return out
+}
+
+// ComputeWPM returns gross WPM: 5 characters count as one word.
+func ComputeWPM(correct int, d time.Duration) float64 {
+	if d <= 0 {
+		return 0
+	}
+	return float64(correct) / 5.0 / d.Minutes()
+}
+
+// ComputeAccuracy returns the fraction of correct presses.
+func ComputeAccuracy(correct, total int) float64 {
+	if total == 0 {
+		return 1
+	}
+	return float64(correct) / float64(total)
+}
+
+// Confidence scores a key 0..1. Under-sampled keys score low; otherwise it
+// blends speed (relative to target) and accuracy. Nil stats score 0.
+func Confidence(ks *KeyStats, targetWPM float64) float64 {
+	if ks == nil {
+		return 0
+	}
+	if ks.Samples < MinSamples {
+		return float64(ks.Samples) / float64(MinSamples) * 0.5
+	}
+	speedRatio := ks.Speed / targetWPM
+	if speedRatio > 1 {
+		speedRatio = 1
+	}
+	acc := 1 - float64(ks.Errors)/float64(ks.Samples)
+	return 0.5*speedRatio + 0.5*acc
+}
+
+// IsConfident reports whether a key meets the unlock bar: enough samples, low
+// error rate, and speed at or above the target.
+func IsConfident(ks *KeyStats, targetWPM float64) bool {
+	if ks == nil {
+		return false
+	}
+	return ks.Samples >= MinSamples &&
+		float64(ks.Errors)/float64(ks.Samples) <= MaxErrorRate &&
+		ks.Speed >= targetWPM
+}
