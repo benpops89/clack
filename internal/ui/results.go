@@ -15,6 +15,7 @@ func (m *Model) updateResults(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case tea.KeyEnter:
 		m.startLesson()
 	case tea.KeyCtrlP:
+		m.prevScreen = m.screen
 		m.screen = screenProgress
 	case tea.KeyEsc:
 		m.screen = screenPractice

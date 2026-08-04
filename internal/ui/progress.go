@@ -14,7 +14,7 @@ func (m *Model) updateProgress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case tea.KeyCtrlC:
 		return m, tea.Quit
 	case tea.KeyEsc, tea.KeyCtrlP:
-		m.screen = screenPractice
+		m.screen = m.prevScreen
 	}
 	return m, nil
 }

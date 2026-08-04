@@ -22,17 +22,18 @@ const (
 
 // Model is the root Bubble Tea model.
 type Model struct {
-	data     *store.Data
-	profile  engine.LayoutProfile
-	screen   screen
-	rnd      *rand.Rand
-	runner   *engine.Runner
-	words    []string
-	result   engine.SessionStats
-	unlocked byte // 0 = none; set when a key unlocks at lesson end
-	styles   Styles
-	width    int
-	height   int
+	data       *store.Data
+	profile    engine.LayoutProfile
+	screen     screen
+	prevScreen screen
+	rnd        *rand.Rand
+	runner     *engine.Runner
+	words      []string
+	result     engine.SessionStats
+	unlocked   byte // 0 = none; set when a key unlocks at lesson end
+	styles     Styles
+	width      int
+	height     int
 }
 
 // New loads persisted state and returns the app model.

@@ -251,3 +251,23 @@ func TestPracticeViewShowsTokenMode(t *testing.T) {
 		t.Fatal("practice view does not show token mode")
 	}
 }
+
+func TestProgressBackReturnsToResults(t *testing.T) {
+	m := testModel(t)
+	guard := 0
+	for m.screen != screenResults {
+		pressRune(t, m, m.runner.Target())
+		guard++
+		if guard > 200 {
+			t.Fatal("lesson did not finish")
+		}
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlP})
+	if m.screen != screenProgress {
+		t.Fatal("expected progress screen")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.screen != screenResults {
+		t.Fatalf("expected back to results, got %d", m.screen)
+	}
+}
