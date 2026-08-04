@@ -33,9 +33,9 @@ The user is learning to touch type on a choc Corne v4.1 (42-key split, columnar 
 cmd/clack/main.go        — entry point, debug logging, boot Bubble Tea
 internal/engine/         — pure logic, no TUI imports (the testable core)
   stats.go               — KeyStats, SessionStats, WPM/accuracy math
-  model.go               — character bigram model trained from embedded wordlist
-  generator.go           — word-shaped text sampling restricted to unlocked letters
+  generator.go           — real-word sampling restricted to unlocked letters, weighted by weakness
   lessons.go             — unlocked-letter set, confidence, unlock decisions
+  runner.go              — per-lesson typing state, per-key stats, error positions
 internal/ui/             — Bubble Tea + Lipgloss
   app.go                 — root model, screen routing (practice/results/progress)
   practice.go            — typing view + input handling
@@ -43,7 +43,7 @@ internal/ui/             — Bubble Tea + Lipgloss
   progress.go            — per-key stats table
   styles.go              — all lipgloss styling in one place
 internal/store/          — JSON persistence, atomic writes, XDG paths
-internal/wordlist/       — go:embed'd common-words list (~5–10k words)
+internal/wordlist/       — go:embed'd word list (~149k words, length 3–8)
 ```
 
 **Module:** `clack` (directory `clack` in the user's github workspace). Only Bubble Tea and Lipgloss as external UI dependencies; the engine has none.
@@ -78,13 +78,13 @@ Session stats (duration, chars typed, errors, WPM, accuracy) are computed per le
 
 ## Text Generation
 
-**Phonetic model:** at startup, train a character bigram model from the embedded wordlist — count how often letter *x* follows letter *y* within words, plus word-boundary probabilities (how words start/end). Roughly 26×26 floats; tiny and fast; nothing to compile.
+**Word source:** lesson text is drawn from the embedded word list (~149k real English words, filtered to lowercase length 3–8) — the same approach keybr uses, which is why its lesson text consists of actual words.
 
-**Word sampling:** generate a word of length 2–7 by sampling the first letter from the start-letter distribution, then each next letter from the bigram row of the previous letter, **restricted to the unlocked set** (out-of-set samples are re-sampled; fallback to uniform among unlocked). Words are joined with spaces to form lesson text. With a small unlocked set this produces keybr's feel (`alien real linen rare era`); as letters unlock, text becomes more varied and word-like.
+**Word sampling:** the word list is filtered to words whose letters are all in the unlocked set, then a word is sampled with probability proportional to the sum of its letters' weights. With a small unlocked set this produces keybr's feel (`alien real linen rare era`); as letters unlock, the vocabulary grows.
 
 **Letter weights:**
 - *Base frequency:* English letter frequencies (keybr's order: `E N I A R L T O S U D ...`)
-- *Adaptive boost:* each unlocked key's weight scaled by weakness — worse confidence → more practice; the single weakest unlocked key gets a strong "current key" boost
+- *Adaptive boost:* each unlocked key's weight scaled by weakness — worse confidence → more practice; the single weakest unlocked key gets a strong "current key" boost. Words containing weak letters are therefore chosen more often.
 
 ## Unlock Logic & Modes
 
@@ -96,11 +96,11 @@ Session stats (duration, chars typed, errors, WPM, accuracy) are computed per le
 
 ## Typing Interaction
 
-The keybr model: the cursor advances only on the correct character; a wrong press records an error on *that key*, renders the position red, and keeps the cursor put. No backspace — errors are visible and counted, keeping per-key accounting honest.
+The keybr model: the cursor advances only on the correct character; a wrong press records an error on *that key* and keeps the cursor put. Error positions are tracked and stay **red even after being corrected** — a persistent visual record of where you stumbled. Spaces render as dots (·) between words. No backspace — errors are visible and counted, keeping per-key accounting honest.
 
 ## UI Screens
 
-1. **Practice screen** — header with mode, target, live WPM/accuracy; 2–3 lines of lesson text (typed-correct = normal, errors = red, current position highlighted, completed text scrolls up); footer hints (`Tab` mode, `ctrl+p` progress, `ctrl+c` quit). Bare letters a–z and space always type — commands live on Tab/ctrl+ keys so they never collide with unlocked letters. Lesson ends when the target length is typed.
+1. **Practice screen** — header with mode, target, live WPM/accuracy; 2–3 lines of lesson text (typed-correct = normal, errored positions = red permanently, current position = underlined and moves as you type, untyped = dim); the block is centered vertically and horizontally on screen; footer hints (`Tab` mode, `ctrl+p` progress, `ctrl+c` quit). Bare letters a–z and space always type — commands live on Tab/ctrl+ keys so they never collide with unlocked letters. Lesson ends when the target length is typed.
 2. **Results screen** — session WPM/accuracy/errors, top-3 worst keys, "Unlocked: X" toast if applicable. `enter` → next lesson, `ctrl+p` → progress. Stats saved on entry to this screen.
 3. **Progress screen** — table of all keys: samples, error rate, speed, confidence, unlocked/locked. Esc/`p` back.
 

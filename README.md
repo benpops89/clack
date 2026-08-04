@@ -3,8 +3,8 @@
 An offline, keybr-style touch-typing trainer for the terminal. Built with Go and Bubble Tea.
 
 Clack adapts to you the way keybr.com does: it starts with the most frequent
-letters, generates word-shaped lesson text from a phonetic model trained on
-common English words, weights text toward the keys you're weakest on, and
+letters, draws lesson text from real English words composed only of your
+unlocked letters, weights words toward the keys you're weakest on, and
 unlocks new letters as your current keys reach your target speed with few
 errors. All state lives locally — no internet required.
 
@@ -42,9 +42,9 @@ public domain), filtered to lowercase words of length 3–8.
 
 ## How it adapts
 
-1. Train a bigram model from the word list — how often each letter follows another.
-2. Sample word-shaped strings from the model, restricted to unlocked letters,
-   weighted by per-key weakness (exercise mode) or base frequencies (practice mode).
+1. Filter the embedded word list to words composed only of unlocked letters.
+2. Sample words with probability weighted by per-letter weakness (exercise
+   mode) or base frequencies (practice mode) — weak keys attract practice.
 3. Track per-key samples, errors, and speed; persist after every lesson.
 4. When every unlocked key clears the target speed with ≤4% errors and ≥50
    samples, the next most frequent letter unlocks.

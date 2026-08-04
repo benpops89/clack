@@ -29,7 +29,6 @@ type Model struct {
 	words    []string
 	result   engine.SessionStats
 	unlocked byte // 0 = none; set when a key unlocks at lesson end
-	lastErr  bool // true while the current char is showing an error
 	styles   Styles
 	width    int
 	height   int
@@ -64,14 +63,12 @@ func (m *Model) keyMap() engine.KeyMap {
 
 // startLesson builds a fresh lesson from the current settings and stats.
 func (m *Model) startLesson() {
-	model := engine.Train(wordlist.Words())
 	unlocked := engine.UnlockedSet(m.data.Settings.Unlocked)
 	weights := engine.ComputeWeights(unlocked, m.keyMap(), m.data.Settings.Mode)
-	gen := engine.NewGenerator(model, unlocked, weights, m.rnd)
+	gen := engine.NewGenerator(wordlist.Words(), unlocked, weights, m.rnd)
 	m.words = gen.Lesson(m.data.Settings.LessonLen)
 	m.runner = engine.NewRunner(m.words, m.keyMap())
 	m.unlocked = 0
-	m.lastErr = false
 	m.screen = screenPractice
 }
 

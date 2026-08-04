@@ -69,8 +69,45 @@ func TestErrorKeepsPosition(t *testing.T) {
 	if m.runner.Stats().Get(string(target)).Errors != 1 {
 		t.Fatal("expected one error recorded on the target key")
 	}
-	if !m.lastErr {
-		t.Fatal("expected error state for red rendering")
+	if !m.runner.HadError(m.runner.Pos()) {
+		t.Fatal("expected error recorded at the current position")
+	}
+}
+
+func TestErrorPersistsAfterCorrection(t *testing.T) {
+	m := testModel(t)
+	target := m.runner.Target()
+	wrong := byte('z')
+	if wrong == target {
+		wrong = 'y'
+	}
+	pressRune(t, m, wrong)  // error on the first char
+	pressRune(t, m, target) // correct it, advancing past it
+	v := m.renderText()
+	if !strings.Contains(v, m.styles.error.Render(string(target))) {
+		t.Fatal("expected corrected char to still render in error style")
+	}
+}
+
+func TestViewPracticeCentered(t *testing.T) {
+	m := testModel(t)
+	m.width, m.height = 80, 24
+	v := m.viewPractice()
+	lines := strings.Split(v, "\n")
+	headerIdx, footerIdx := -1, -1
+	for i, ln := range lines {
+		if strings.Contains(ln, "target") {
+			headerIdx = i
+		}
+		if strings.Contains(ln, "ctrl+c quit") {
+			footerIdx = i
+		}
+	}
+	if headerIdx <= 0 {
+		t.Fatalf("header on line %d, want vertically centered (not at top)", headerIdx)
+	}
+	if footerIdx <= 0 || footerIdx >= len(lines)-1 {
+		t.Fatalf("footer on line %d of %d, want interior", footerIdx, len(lines))
 	}
 }
 

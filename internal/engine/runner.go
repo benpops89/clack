@@ -18,6 +18,7 @@ type Runner struct {
 	wordIdx     int
 	charIdx     int
 	stats       KeyMap
+	errPos      map[int]bool // absolute positions where an error was made
 	errCount    int
 	correct     int
 	start       time.Time
@@ -33,6 +34,7 @@ func NewRunner(words []string, initial KeyMap) *Runner {
 	return &Runner{
 		words:       words,
 		stats:       CloneKeys(initial),
+		errPos:      map[int]bool{},
 		start:       start,
 		targetSetAt: start,
 		now:         time.Now,
@@ -62,6 +64,7 @@ func (r *Runner) Press(b byte) {
 	if b != t {
 		r.errCount++
 		r.stats.Get(string(t)).Errors++
+		r.errPos[r.Pos()] = true
 		return
 	}
 	ks := r.stats.Get(string(t))
@@ -87,6 +90,10 @@ func (r *Runner) Done() bool { return r.done }
 
 // Stats returns the accumulated per-key stats. Callers must not mutate.
 func (r *Runner) Stats() KeyMap { return r.stats }
+
+// HadError reports whether an error was ever made at the absolute position
+// pos within the joined lesson text.
+func (r *Runner) HadError(pos int) bool { return r.errPos[pos] }
 
 // Pos returns the absolute index of the current target within the joined text.
 func (r *Runner) Pos() int {

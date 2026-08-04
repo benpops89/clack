@@ -37,11 +37,9 @@ func (m *Model) updatePractice(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// press feeds a keystroke to the runner and tracks error state.
+// press feeds a keystroke to the runner and completes the lesson when done.
 func (m *Model) press(b byte) {
-	target := m.runner.Target()
 	m.runner.Press(b)
-	m.lastErr = target != 0 && b != target
 	if m.runner.Done() {
 		m.finishLesson()
 	}
@@ -56,24 +54,35 @@ func (m *Model) viewPractice() string {
 	)))
 	b.WriteString("\n\n")
 	b.WriteString(m.renderText())
-	b.WriteString("\n\n" + m.styles.footer.Render("Tab mode · ctrl+p progress · ctrl+c quit"))
-	return lipgloss.NewStyle().Width(m.width).Padding(0, 1).Render(b.String())
+	b.WriteString("\n" + m.styles.footer.Render("Tab mode · ctrl+p progress · ctrl+c quit"))
+	if m.width <= 0 || m.height <= 0 {
+		return b.String()
+	}
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, b.String())
 }
 
 // renderText lays out the lesson words wrapped to the terminal width and
-// colors completed text, the current character (red when lastErr), and the
-// remaining text. Spaces render as dots (·) like keybr.
+// colors completed text, the current character, and the remaining text.
+// Positions where an error was made stay red even after being corrected, and
+// spaces render as dots (·) like keybr.
 func (m *Model) renderText() string {
 	width := m.width - 4
 	if width < 20 {
 		width = 20
 	}
-	// display renders a token: spaces become dots.
+	// display renders a whole token: spaces become dots.
 	display := func(t string) string {
 		if t == " " {
 			return "·"
 		}
 		return t
+	}
+	// displayChar renders one display cell of a token: dots for spaces.
+	displayChar := func(t string, i int) string {
+		if t == " " {
+			return "·"
+		}
+		return t[i : i+1]
 	}
 	var tokens []string
 	for i, w := range m.words {
@@ -98,30 +107,39 @@ func (m *Model) renderText() string {
 		lines = append(lines, line)
 	}
 	pos := m.runner.Pos()
-	current := m.styles.current
-	if m.lastErr {
-		current = m.styles.error
-	}
 	idx := 0
 	var out strings.Builder
 	for _, toks := range lines {
 		for _, t := range toks {
-			switch {
-			case idx+len(t) <= pos:
-				out.WriteString(m.styles.done.Render(display(t)))
-			case idx >= pos:
+			// Completed region: render char by char, keeping errors red.
+			if idx+len(t) <= pos {
+				for i := 0; i < len(t); i++ {
+					ch := displayChar(t, i)
+					if m.runner.HadError(idx + i) {
+						out.WriteString(m.styles.error.Render(ch))
+					} else {
+						out.WriteString(m.styles.done.Render(ch))
+					}
+				}
+			} else if idx >= pos {
 				out.WriteString(m.styles.rest.Render(display(t)))
-			default:
+			} else {
+				// Partially typed token: done prefix, current char, rest.
 				off := pos - idx
-				if off > 0 {
-					out.WriteString(m.styles.done.Render(display(t[:off])))
+				for i := 0; i < off; i++ {
+					ch := displayChar(t, i)
+					if m.runner.HadError(idx + i) {
+						out.WriteString(m.styles.error.Render(ch))
+					} else {
+						out.WriteString(m.styles.done.Render(ch))
+					}
 				}
-				// The current char occupies one cell; a space token shows as a dot.
-				cur := display(t)
-				if t != " " {
-					cur = cur[off : off+1]
+				cur := displayChar(t, off)
+				if m.runner.HadError(pos) {
+					out.WriteString(m.styles.error.Render(cur))
+				} else {
+					out.WriteString(m.styles.current.Render(cur))
 				}
-				out.WriteString(current.Render(cur))
 				if off+1 < len(t) {
 					out.WriteString(m.styles.rest.Render(display(t[off+1:])))
 				}

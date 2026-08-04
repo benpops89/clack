@@ -2,82 +2,78 @@ package engine
 
 import "math/rand"
 
-// Generator samples word-shaped strings over an unlocked letter set, with
-// per-letter weights that bias which letters appear.
+// Generator samples real words whose letters are all in the unlocked set,
+// weighted so words containing weak letters are chosen more often.
 type Generator struct {
-	model    *Model
-	unlocked [26]bool
-	weights  [26]float64
-	rnd      *rand.Rand
+	words   []string
+	weights []float64 // parallel to words: selection weight
+	total   float64
+	rnd     *rand.Rand
 }
 
-// NewGenerator builds a generator for the given unlocked letters and weights.
-// A nil weights map defaults every letter to weight 1.0.
-func NewGenerator(m *Model, unlocked []byte, weights map[byte]float64, rnd *rand.Rand) *Generator {
-	g := &Generator{model: m, rnd: rnd}
-	for _, b := range unlocked {
-		if b >= 'a' && b <= 'z' {
-			g.unlocked[b-'a'] = true
-		}
-	}
-	for i := 0; i < 26; i++ {
-		g.weights[i] = 1.0
+// NewGenerator builds a generator over words restricted to unlocked letters.
+// A nil weights map defaults every letter to weight 1.0. A word's weight is
+// the sum of its letters' weights, so weak keys attract practice. If no input
+// word fits the unlocked set, the full input list is used as a fallback so
+// lessons can never be empty.
+func NewGenerator(words []string, unlocked []byte, weights map[byte]float64, rnd *rand.Rand) *Generator {
+	letterWeight := [26]float64{}
+	for i := range letterWeight {
+		letterWeight[i] = 1.0
 	}
 	for b, w := range weights {
 		if b >= 'a' && b <= 'z' {
-			g.weights[b-'a'] = w
+			letterWeight[b-'a'] = w
 		}
+	}
+	var allowed [26]bool
+	for _, b := range unlocked {
+		if b >= 'a' && b <= 'z' {
+			allowed[b-'a'] = true
+		}
+	}
+	g := &Generator{rnd: rnd}
+	for _, w := range words {
+		ok := len(w) > 0
+		sum := 0.0
+		for i := 0; i < len(w) && ok; i++ {
+			if w[i] < 'a' || w[i] > 'z' || !allowed[w[i]-'a'] {
+				ok = false
+				break
+			}
+			sum += letterWeight[w[i]-'a']
+		}
+		if !ok {
+			continue
+		}
+		g.words = append(g.words, w)
+		g.weights = append(g.weights, sum)
+		g.total += sum
+	}
+	if len(g.words) == 0 {
+		g.words = words
+		g.weights = make([]float64, len(words))
+		for i := range words {
+			g.weights[i] = 1.0
+		}
+		g.total = float64(len(words))
 	}
 	return g
 }
 
-// pick draws a letter from probs, weighted by letter weights and restricted to
-// the unlocked set. Returns ok=false only if no unlocked letter has weight.
-func (g *Generator) pick(probs [26]float64) (byte, bool) {
-	var total float64
-	var weighted [26]float64
-	for i := 0; i < 26; i++ {
-		if g.unlocked[i] {
-			weighted[i] = probs[i] * g.weights[i]
-			total += weighted[i]
-		}
+// Word samples one word.
+func (g *Generator) Word() string {
+	if len(g.words) == 0 {
+		return ""
 	}
-	if total <= 0 {
-		return 0, false
-	}
-	r := g.rnd.Float64() * total
-	for i := 0; i < 26; i++ {
-		r -= weighted[i]
+	r := g.rnd.Float64() * g.total
+	for i, w := range g.words {
+		r -= g.weights[i]
 		if r <= 0 {
-			return byte('a' + i), true
+			return w
 		}
 	}
-	return 'z', true
-}
-
-// Word samples one word with length in [minLen, maxLen].
-func (g *Generator) Word(minLen, maxLen int) string {
-	if maxLen < minLen {
-		maxLen = minLen
-	}
-	n := minLen + g.rnd.Intn(maxLen-minLen+1)
-	out := make([]byte, 0, n)
-	for len(out) < n {
-		first, ok := g.pick(g.model.starts)
-		if !ok {
-			return ""
-		}
-		out = append(out, first)
-		for len(out) < n {
-			next, ok := g.pick(g.model.next[first-'a'])
-			if !ok {
-				break
-			}
-			out = append(out, next)
-			first = next
-		}
-	}
-	return string(out)
+	return g.words[len(g.words)-1]
 }
 
 // Lesson generates words until the joined text (spaces count toward the
@@ -87,7 +83,10 @@ func (g *Generator) Lesson(targetChars int) []string {
 	chars := 0
 	spaces := 0
 	for chars+spaces < targetChars {
-		w := g.Word(2, 7)
+		w := g.Word()
+		if w == "" {
+			return words
+		}
 		words = append(words, w)
 		chars += len(w)
 		spaces = len(words) - 1

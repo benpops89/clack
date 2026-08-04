@@ -96,3 +96,20 @@ func TestRunnerPos(t *testing.T) {
 		t.Fatalf("Pos() = %d, want 4 (the n)", r.Pos())
 	}
 }
+
+func TestRunnerTracksErrorPositions(t *testing.T) {
+	r := NewRunner([]string{"the"}, KeyMap{})
+	r.Press('x')
+	if !r.HadError(0) {
+		t.Fatal("expected error recorded at position 0")
+	}
+	r.Press('t')
+	r.Press('h')
+	r.Press('e')
+	if !r.HadError(0) {
+		t.Fatal("error position must persist after correction")
+	}
+	if r.HadError(1) {
+		t.Fatal("no error expected at position 1")
+	}
+}
