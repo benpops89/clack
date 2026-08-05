@@ -37,5 +37,5 @@ func (m *Model) viewProgress() string {
 			engine.Confidence(&ks, m.data.Settings.TargetWPM)*100, state)
 	}
 	b.WriteString("\n" + m.styles.footer.Render("esc back · ctrl+c quit"))
-	return m.styles.fill(b.String(), m.width)
+	return m.styles.fillFull(b.String(), m.width, m.height)
 }

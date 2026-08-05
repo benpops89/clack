@@ -32,11 +32,15 @@ func DefaultStyles() Styles {
 	}
 }
 
-// fill wraps content so every cell, including padding, has a solid background.
-func (s Styles) fill(content string, width int) string {
+// fillFull wraps content so the entire terminal grid, including padding, has a
+// solid background. Width pads each line, Height pads below the content.
+func (s Styles) fillFull(content string, width, height int) string {
 	style := lipgloss.NewStyle().Background(lipgloss.Color(backgroundColor))
 	if width > 0 {
 		style = style.Width(width)
+	}
+	if height > 0 {
+		style = style.Height(height)
 	}
 	return style.Render(content)
 }
