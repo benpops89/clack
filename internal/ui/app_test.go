@@ -10,8 +10,6 @@ import (
 	"clack/internal/store"
 
 	"github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 )
 
 func testModel(t *testing.T) *Model {
@@ -271,44 +269,5 @@ func TestProgressBackReturnsToResults(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if m.screen != screenResults {
 		t.Fatalf("expected back to results, got %d", m.screen)
-	}
-}
-
-func TestPracticeViewHasSolidBackground(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	m := testModel(t)
-	m.width, m.height = 80, 24
-	if !strings.Contains(m.viewPractice(), "\x1b[48;5;236m") {
-		t.Fatal("expected solid background behind practice text")
-	}
-}
-
-func TestResultsViewCoversFullTerminal(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	t.Setenv("CLACK_DATA_DIR", t.TempDir())
-	d, err := store.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	d.Settings.LessonLen = 12
-	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
-	m.startLesson()
-	guard := 0
-	for m.screen != screenResults {
-		pressRune(t, m, m.runner.Target())
-		guard++
-		if guard > 200 {
-			t.Fatal("lesson did not finish")
-		}
-	}
-	m.width, m.height = 80, 24
-	lines := strings.Split(m.View(), "\n")
-	if len(lines) < 24 {
-		t.Fatalf("expected at least %d lines, got %d", 24, len(lines))
-	}
-	for _, ln := range lines[:24] {
-		if !strings.Contains(ln, "\x1b[48;5;236m") {
-			t.Fatal("expected background on every screen line")
-		}
 	}
 }

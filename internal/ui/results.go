@@ -39,7 +39,7 @@ func (m *Model) viewResults() string {
 		b.WriteString("\n" + m.styles.title.Render("Unlocked: "+string(m.unlocked)) + "\n")
 	}
 	b.WriteString("\n" + m.styles.footer.Render("enter next lesson · ctrl+p progress · ctrl+c quit"))
-	return m.styles.fillFull(b.String(), m.width, m.height)
+	return b.String()
 }
 
 // worstKeys returns the up-to-n keys with the highest error rate.
