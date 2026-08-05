@@ -1,12 +1,11 @@
 package main
 
 import (
+	"clack/internal/ui"
 	"fmt"
 	"os"
 
-	"clack/internal/ui"
-
-	"github.com/charmbracelet/bubbletea"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func main() {

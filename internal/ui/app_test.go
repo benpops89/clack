@@ -10,6 +10,8 @@ import (
 	"clack/internal/store"
 
 	"github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 )
 
 func testModel(t *testing.T) *Model {
@@ -269,5 +271,14 @@ func TestProgressBackReturnsToResults(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if m.screen != screenResults {
 		t.Fatalf("expected back to results, got %d", m.screen)
+	}
+}
+
+func TestPracticeViewHasSolidBackground(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	m := testModel(t)
+	m.width, m.height = 80, 24
+	if !strings.Contains(m.viewPractice(), "\x1b[48;5;236m") {
+		t.Fatal("expected solid background behind practice text")
 	}
 }

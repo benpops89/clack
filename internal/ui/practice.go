@@ -65,9 +65,10 @@ func (m *Model) viewPractice() string {
 	b.WriteString(m.renderText())
 	b.WriteString("\n" + m.styles.footer.Render("ctrl+l length · Tab weighting · ctrl+p progress · ctrl+c quit"))
 	if m.width <= 0 || m.height <= 0 {
-		return b.String()
+		return m.styles.fill(b.String(), m.width)
 	}
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, b.String())
+	placed := lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, b.String())
+	return m.styles.fill(placed, m.width)
 }
 
 // renderText lays out the lesson words wrapped to the terminal width and

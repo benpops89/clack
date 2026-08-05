@@ -2,6 +2,10 @@ package ui
 
 import "github.com/charmbracelet/lipgloss"
 
+// backgroundColor fills the area behind rendered text so it stays readable on
+// terminals with transparent backgrounds.
+const backgroundColor = "236"
+
 // Styles centralizes all lipgloss styling.
 type Styles struct {
 	header  lipgloss.Style
@@ -13,15 +17,26 @@ type Styles struct {
 	title   lipgloss.Style
 }
 
-// DefaultStyles returns the standard palette.
+// DefaultStyles returns the standard palette. Every style carries the solid
+// background color so nested styled segments keep it after inner resets.
 func DefaultStyles() Styles {
+	bg := lipgloss.Color(backgroundColor)
 	return Styles{
-		header:  lipgloss.NewStyle().Foreground(lipgloss.Color("250")),
-		done:    lipgloss.NewStyle().Foreground(lipgloss.Color("15")),
-		current: lipgloss.NewStyle().Bold(true).Underline(true).Foreground(lipgloss.Color("45")),
-		error:   lipgloss.NewStyle().Bold(true).Underline(true).Foreground(lipgloss.Color("196")),
-		rest:    lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
-		footer:  lipgloss.NewStyle().Foreground(lipgloss.Color("245")),
-		title:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("45")),
+		header:  lipgloss.NewStyle().Foreground(lipgloss.Color("250")).Background(bg),
+		done:    lipgloss.NewStyle().Foreground(lipgloss.Color("15")).Background(bg),
+		current: lipgloss.NewStyle().Bold(true).Underline(true).Foreground(lipgloss.Color("45")).Background(bg),
+		error:   lipgloss.NewStyle().Bold(true).Underline(true).Foreground(lipgloss.Color("196")).Background(bg),
+		rest:    lipgloss.NewStyle().Foreground(lipgloss.Color("250")).Background(bg),
+		footer:  lipgloss.NewStyle().Foreground(lipgloss.Color("245")).Background(bg),
+		title:   lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("45")).Background(bg),
 	}
+}
+
+// fill wraps content so every cell, including padding, has a solid background.
+func (s Styles) fill(content string, width int) string {
+	style := lipgloss.NewStyle().Background(lipgloss.Color(backgroundColor))
+	if width > 0 {
+		style = style.Width(width)
+	}
+	return style.Render(content)
 }
