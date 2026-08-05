@@ -39,6 +39,9 @@ func TestLoadMissingReturnsDefault(t *testing.T) {
 	if d.Settings.Mode != "exercise" {
 		t.Fatalf("mode = %q, want exercise", d.Settings.Mode)
 	}
+	if d.Settings.LessonLen != engine.DefaultLessonLen {
+		t.Fatalf("lesson len = %d, want %d", d.Settings.LessonLen, engine.DefaultLessonLen)
+	}
 }
 
 func TestLoadCorruptBacksUp(t *testing.T) {

@@ -75,7 +75,9 @@ func (m *Model) viewPractice() string {
 // Positions where an error was made stay red even after being corrected, and
 // spaces render as dots (·) like keybr.
 func (m *Model) renderText() string {
-	width := m.width - 4
+	// Constrain the lesson text to 80% of the terminal width so lines stay
+	// comfortable to track on wide terminals.
+	width := m.width * 4 / 5
 	if width < 20 {
 		width = 20
 	}

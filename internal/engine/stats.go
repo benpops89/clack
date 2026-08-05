@@ -7,7 +7,7 @@ const (
 	MinSamples       = 50
 	MaxErrorRate     = 0.04
 	TargetWPM        = 35.0
-	DefaultLessonLen = 300
+	DefaultLessonLen = 200
 )
 
 // KeyStats tracks per-key typing performance across all sessions.

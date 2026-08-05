@@ -10,6 +10,7 @@ import (
 	"clack/internal/store"
 
 	"github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func testModel(t *testing.T) *Model {
@@ -269,5 +270,26 @@ func TestProgressBackReturnsToResults(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if m.screen != screenResults {
 		t.Fatalf("expected back to results, got %d", m.screen)
+	}
+}
+
+func TestRenderTextConstrainedWidth(t *testing.T) {
+	t.Setenv("CLACK_DATA_DIR", t.TempDir())
+	d, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Settings.LessonLen = 300
+	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m.startLesson()
+	m.width = 120
+	maxWidth := 120 * 4 / 5 // 80%
+	for _, line := range strings.Split(m.renderText(), "\n") {
+		if line == "" {
+			continue
+		}
+		if w := lipgloss.Width(line); w > maxWidth {
+			t.Fatalf("line width %d exceeds 80%% of terminal (%d): %q", w, maxWidth, line)
+		}
 	}
 }
