@@ -25,6 +25,7 @@ func (m *Model) viewProgress() string {
 	}
 	var b strings.Builder
 	b.WriteString(m.styles.title.Render("Key progress") + "\n\n")
+	b.WriteString(m.gateSummary() + "\n\n")
 	b.WriteString("key  samples  errors  wpm  conf  state\n")
 	for _, c := range m.profile.AllKeys() {
 		ks := m.data.Keys[string(c)]
@@ -38,4 +39,20 @@ func (m *Model) viewProgress() string {
 	}
 	b.WriteString("\n" + m.styles.footer.Render("esc back · ctrl+c quit"))
 	return b.String()
+}
+
+// gateSummary explains why the next row has or has not unlocked yet.
+func (m *Model) gateSummary() string {
+	unlocked := m.profile.UnlockedKeys(m.data.Settings.Unlocked)
+	gate := m.profile.EvaluateGate(unlocked, m.keyMap(), m.data.Settings.TargetWPM, m.data.Settings.LessonsSinceUnlock)
+	if gate.Group == "" {
+		return m.styles.footer.Render("gate: all rows unlocked")
+	}
+	remaining := gate.Backstop - gate.LessonsSince
+	if remaining < 0 {
+		remaining = 0
+	}
+	status := fmt.Sprintf("gate: %s needs %d/%d confident \u00b7 %d/%d now \u00b7 backstop in %d lessons",
+		gate.Group, gate.Required, gate.GroupSize, gate.Confident, gate.GroupSize, remaining)
+	return m.styles.footer.Render(status)
 }

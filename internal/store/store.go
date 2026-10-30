@@ -20,6 +20,9 @@ type Settings struct {
 	LayoutID  string           `json:"layout_id"`
 	TokenMode engine.TokenMode `json:"token_mode"`
 	Unlocked  string           `json:"unlocked"`
+	// LessonsSinceUnlock counts completed lessons since the newest unlock
+	// group became active; it drives the anti-stall backstop.
+	LessonsSinceUnlock int `json:"lessons_since_unlock"`
 }
 
 // Data is the entire persisted state.

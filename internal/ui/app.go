@@ -22,18 +22,18 @@ const (
 
 // Model is the root Bubble Tea model.
 type Model struct {
-	data       *store.Data
-	profile    engine.LayoutProfile
-	screen     screen
-	prevScreen screen
-	rnd        *rand.Rand
-	runner     *engine.Runner
-	words      []string
-	result     engine.SessionStats
-	unlocked   byte // 0 = none; set when a key unlocks at lesson end
-	styles     Styles
-	width      int
-	height     int
+	data          *store.Data
+	profile       engine.LayoutProfile
+	screen        screen
+	prevScreen    screen
+	rnd           *rand.Rand
+	runner        *engine.Runner
+	words         []string
+	result        engine.SessionStats
+	unlockedGroup string // newest unlocked group, set when a group unlocks
+	styles        Styles
+	width         int
+	height        int
 }
 
 // New loads persisted state and returns the app model.
@@ -74,7 +74,7 @@ func (m *Model) startLesson() {
 	gen := engine.NewGenerator(wordlist.Words(), unlocked, weights, engine.TokenMode(m.data.Settings.TokenMode), m.rnd)
 	m.words = gen.Lesson(m.data.Settings.LessonLen)
 	m.runner = engine.NewRunner(m.words, m.keyMap())
-	m.unlocked = 0
+	m.unlockedGroup = ""
 	m.screen = screenPractice
 }
 
@@ -85,9 +85,13 @@ func (m *Model) finishLesson() {
 	store.MergeLesson(m.data, m.runner.Stats(), m.result)
 	if m.data.Settings.Mode == "exercise" {
 		unlocked := m.profile.UnlockedKeys(m.data.Settings.Unlocked)
-		if next, ok := m.profile.NextUnlockGroup(unlocked, m.keyMap(), m.data.Settings.TargetWPM); ok {
-			m.data.Settings.Unlocked = string(next)
-			m.unlocked = next[len(unlocked)]
+		gate := m.profile.EvaluateGate(unlocked, m.keyMap(), m.data.Settings.TargetWPM, m.data.Settings.LessonsSinceUnlock)
+		if gate.CanUnlock {
+			m.data.Settings.Unlocked = string(unlocked) + string(gate.NextGroup)
+			m.data.Settings.LessonsSinceUnlock = 0
+			m.unlockedGroup = string(gate.NextGroup)
+		} else {
+			m.data.Settings.LessonsSinceUnlock++
 		}
 	}
 	_ = store.Save(m.data)

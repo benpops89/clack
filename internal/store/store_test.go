@@ -130,3 +130,19 @@ func TestInvalidTokenModeNormalizesToBigrams(t *testing.T) {
 		t.Fatalf("invalid mode was not normalized: %+v", d.Settings)
 	}
 }
+
+func TestLessonsSinceUnlockPersists(t *testing.T) {
+	t.Setenv("CLACK_DATA_DIR", t.TempDir())
+	d := DefaultData()
+	d.Settings.LessonsSinceUnlock = 4
+	if err := Save(d); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Settings.LessonsSinceUnlock != 4 {
+		t.Fatalf("lessons since unlock = %d, want 4", got.Settings.LessonsSinceUnlock)
+	}
+}

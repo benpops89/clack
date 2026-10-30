@@ -149,8 +149,8 @@ func TestUnlockOnConfidentStats(t *testing.T) {
 			t.Fatal("lesson did not finish")
 		}
 	}
-	if m.unlocked != 'q' {
-		t.Fatalf("unlocked = %q, want %q", m.unlocked, 'q')
+	if m.unlockedGroup != "qwfpbjluy" {
+		t.Fatalf("unlockedGroup = %q, want top row", m.unlockedGroup)
 	}
 	if !strings.Contains(m.data.Settings.Unlocked, "qwfpbjluy") {
 		t.Fatal("expected top-row keys persisted in unlocked settings")
@@ -290,6 +290,58 @@ func TestRenderTextConstrainedWidth(t *testing.T) {
 		}
 		if w := lipgloss.Width(line); w > maxWidth {
 			t.Fatalf("line width %d exceeds 80%% of terminal (%d): %q", w, maxWidth, line)
+		}
+	}
+}
+
+func TestFinishLessonIncrementsLessonsSinceUnlock(t *testing.T) {
+	t.Setenv("CLACK_DATA_DIR", t.TempDir())
+	d, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Settings.LessonLen = 12
+	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m.startLesson()
+	m.finishLesson()
+	if m.data.Settings.LessonsSinceUnlock != 1 {
+		t.Fatalf("lessons since unlock = %d, want 1", m.data.Settings.LessonsSinceUnlock)
+	}
+}
+
+func TestFinishLessonResetsCounterOnUnlock(t *testing.T) {
+	t.Setenv("CLACK_DATA_DIR", t.TempDir())
+	d, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Settings.LessonLen = 12
+	d.Settings.LessonsSinceUnlock = 7
+	for _, c := range []byte("arstgmneio") {
+		d.Keys[string(c)] = engine.KeyStats{Key: string(c), Samples: 100, Errors: 0, Speed: 40}
+	}
+	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m.startLesson()
+	m.finishLesson()
+	if m.data.Settings.Unlocked != "arstgmneioqwfpbjluy" {
+		t.Fatalf("unlocked = %q, want home+top", m.data.Settings.Unlocked)
+	}
+	if m.data.Settings.LessonsSinceUnlock != 0 {
+		t.Fatalf("counter = %d, want 0 after unlock", m.data.Settings.LessonsSinceUnlock)
+	}
+	if m.unlockedGroup != "qwfpbjluy" {
+		t.Fatalf("unlockedGroup = %q, want top row", m.unlockedGroup)
+	}
+}
+
+func TestProgressViewShowsGateStatus(t *testing.T) {
+	m := testModel(t)
+	m.width, m.height = 100, 40
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlP})
+	v := m.View()
+	for _, want := range []string{"gate", "confident", "backstop"} {
+		if !strings.Contains(v, want) {
+			t.Fatalf("progress view missing %q:\n%s", want, v)
 		}
 	}
 }

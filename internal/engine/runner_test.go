@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestRunnerAdvancesOnCorrect(t *testing.T) {
 	r := NewRunner([]string{"the", "net"}, KeyMap{})
@@ -111,5 +114,18 @@ func TestRunnerTracksErrorPositions(t *testing.T) {
 	}
 	if r.HadError(1) {
 		t.Fatal("no error expected at position 1")
+	}
+}
+
+func TestRunnerCapsIdleElapsed(t *testing.T) {
+	r := NewRunner([]string{"the"}, KeyMap{})
+	base := time.Now()
+	r.now = func() time.Time { return base }
+	r.targetSetAt = base
+	base = base.Add(30 * time.Second) // long pause before the first key
+	r.Press('t')
+	ks := r.Stats().Get("t")
+	if ks.Elapsed > MaxKeyElapsed {
+		t.Fatalf("elapsed = %v, want <= %v (idle time must be capped)", ks.Elapsed, MaxKeyElapsed)
 	}
 }

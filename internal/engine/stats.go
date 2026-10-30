@@ -8,7 +8,19 @@ const (
 	MaxErrorRate     = 0.04
 	TargetWPM        = 35.0
 	DefaultLessonLen = 200
+
+	// Loose floor: a key is at least functional (not broken) at these levels.
+	LooseMinWPM       = 20.0
+	LooseMaxErrorRate = 0.10
+
+	// BackstopLessons unlocks the next group after this many lessons, provided
+	// the newest group meets the loose floor, so progression never stalls.
+	BackstopLessons = 10
 )
+
+// MaxKeyElapsed caps how much time a single keystroke can add to a key's
+// elapsed time, so pauses and idle time do not poison per-key speed.
+const MaxKeyElapsed = 5 * time.Second
 
 // KeyStats tracks per-key typing performance across all sessions.
 type KeyStats struct {
@@ -82,4 +94,17 @@ func IsConfident(ks *KeyStats, targetWPM float64) bool {
 	return ks.Samples >= MinSamples &&
 		float64(ks.Errors)/float64(ks.Samples) <= MaxErrorRate &&
 		ks.Speed >= targetWPM
+}
+
+// MeetsLooseFloor reports whether a key is functional: enough samples, no
+// catastrophic error rate, and a minimum speed. Used by the unlock backstop so
+// a genuinely broken key still holds progression while a merely slow one does
+// not.
+func MeetsLooseFloor(ks *KeyStats) bool {
+	if ks == nil {
+		return false
+	}
+	return ks.Samples >= MinSamples &&
+		float64(ks.Errors)/float64(ks.Samples) <= LooseMaxErrorRate &&
+		ks.Speed >= LooseMinWPM
 }

@@ -131,26 +131,73 @@ func (p LayoutProfile) IsUnlocked(stored string, key byte) bool {
 	return false
 }
 
-// NextUnlockGroup returns the next complete physical-row group when all
-// currently unlocked keys are confident.
-func (p LayoutProfile) NextUnlockGroup(unlocked []byte, stats KeyMap, targetWPM float64) ([]byte, bool) {
-	if !p.validUnlockPrefix(unlocked) {
-		return nil, false
-	}
-	for _, key := range unlocked {
-		if !IsConfident(stats[string(key)], targetWPM) {
-			return nil, false
-		}
-	}
+// GateStatus reports progress toward unlocking the next physical-row group.
+// The gate is a pacing mechanism: it prevents a difficulty cliff, while the
+// weakness weighting enforces mastery.
+type GateStatus struct {
+	CanUnlock    bool
+	Group        string // newest unlocked group under evaluation
+	GroupSize    int
+	Confident    int // keys in Group meeting IsConfident
+	Required     int // ceil(0.8 * GroupSize), enough for the fast path
+	LessonsSince int
+	Backstop     int
+	NextGroup    []byte // keys that unlock when CanUnlock is true
+	FastPath     bool   // unlocked via the 80% rule rather than the backstop
+}
+
+// groupRequired returns the number of confident keys needed for the fast path.
+func groupRequired(n int) int {
+	return (n*4 + 4) / 5 // ceil(0.8 * n) for small n
+}
+
+// EvaluateGate decides whether the next group unlocks. unlocked must be a
+// complete sequence of groups; lessonsSinceUnlock counts completed lessons
+// since the newest group became active.
+func (p LayoutProfile) EvaluateGate(unlocked []byte, stats KeyMap, targetWPM float64, lessonsSinceUnlock int) GateStatus {
+	st := GateStatus{LessonsSince: lessonsSinceUnlock, Backstop: BackstopLessons}
 	candidate := ""
+	idx := -1
 	for i, group := range p.UnlockGroups {
 		candidate += group
 		if candidate == string(unlocked) {
-			if i+1 >= len(p.UnlockGroups) {
-				return nil, false
-			}
-			return append(append([]byte(nil), unlocked...), []byte(p.UnlockGroups[i+1])...), true
+			idx = i
+			break
 		}
 	}
-	return nil, false
+	if idx < 0 || idx+1 >= len(p.UnlockGroups) {
+		return st
+	}
+	group := p.UnlockGroups[idx]
+	older := string(unlocked[:len(unlocked)-len(group)])
+	st.Group = group
+	st.GroupSize = len(group)
+	st.Required = groupRequired(len(group))
+	for _, key := range []byte(group) {
+		if IsConfident(stats[string(key)], targetWPM) {
+			st.Confident++
+		}
+	}
+	allLoose := func(keys string) bool {
+		for _, key := range []byte(keys) {
+			if !MeetsLooseFloor(stats[string(key)]) {
+				return false
+			}
+		}
+		return true
+	}
+	st.FastPath = st.Confident >= st.Required && allLoose(older)
+	backstop := lessonsSinceUnlock >= BackstopLessons && allLoose(group)
+	st.CanUnlock = st.FastPath || backstop
+	if st.CanUnlock {
+		st.NextGroup = []byte(p.UnlockGroups[idx+1])
+	}
+	return st
+}
+
+// NextUnlockGroup returns the next complete physical-row group when the gate
+// allows it. Deprecated in favour of EvaluateGate, which reports why.
+func (p LayoutProfile) NextUnlockGroup(unlocked []byte, stats KeyMap, targetWPM float64) ([]byte, bool) {
+	st := p.EvaluateGate(unlocked, stats, targetWPM, 0)
+	return st.NextGroup, st.CanUnlock
 }

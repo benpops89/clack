@@ -69,7 +69,16 @@ func (r *Runner) Press(b byte) {
 	}
 	ks := r.stats.Get(string(t))
 	ks.Samples++
-	ks.Elapsed += r.now().Sub(r.targetSetAt)
+	// Cap how much a single keystroke contributes so pauses and idle time do
+	// not drag the key's lifetime speed down.
+	elapsed := r.now().Sub(r.targetSetAt)
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	if elapsed > MaxKeyElapsed {
+		elapsed = MaxKeyElapsed
+	}
+	ks.Elapsed += elapsed
 	ks.Speed = ComputeWPM(ks.Samples, ks.Elapsed)
 	r.correct++
 	if t == ' ' {

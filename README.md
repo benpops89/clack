@@ -40,8 +40,34 @@ Bottom: z x c d v   k h
 ```
 
 All ten home-row letters (`arstgmneio`) are initially available. The top row
-unlocks as a group once the current keys are confident, followed by the bottom
-row. Other layouts and keyboard profiles are future work.
+unlocks as a group once the newest row has proven itself, followed by the
+bottom row. Other layouts and keyboard profiles are future work.
+
+## Unlock requirements
+
+The gate is a **pacing** mechanism: it prevents a difficulty cliff rather than
+enforcing mastery. Weakness weighting (below) does the mastery work, so the
+conveyor keeps moving.
+
+Evaluated after every lesson in exercise mode. The **newest row** is the group
+being tested; **older keys** are everything already unlocked before it.
+
+**Fast path** unlocks the next row when both hold:
+
+- at least **80% of the newest row** is confident (8 of 9 top-row keys, 6 of 7
+  bottom-row keys) — so one or two struggling keys cannot veto the row
+- **no regression in older keys**: all have ≥50 samples, ≥20 wpm, and ≤10% errors
+
+**Backstop** unlocks the next row after **10 lessons** without an unlock, provided
+every key in the newest row meets the loose floor (≥50 samples, ≥20 wpm, ≤10%
+errors). It guarantees movement without bulldozing a genuinely broken key.
+
+A key is **confident** at ≥50 samples, ≤4% errors, and speed at or above the
+target (default 35 wpm). Pass `ctrl+p` to see the live gate status, e.g.
+`gate: qwfpbjluy needs 8/9 confident · 7/9 now · backstop in 6 lessons`.
+
+Per-key idle time is capped at 5 seconds per keystroke, so pausing mid-lesson
+does not drag a key's measured speed down.
 
 ## Token lengths
 
@@ -72,5 +98,5 @@ words of length 2–8.
 3. Sample tokens with probability weighted by per-key weakness (exercise mode)
    or base frequencies (practice mode).
 4. Track per-key samples, errors, and speed; persist after every lesson.
-5. When every unlocked key clears the target speed with ≤4% errors and ≥50
-   samples, unlock the next physical row group.
+5. When the newest row clears the unlock gate (see above), unlock the next
+   physical row group.
