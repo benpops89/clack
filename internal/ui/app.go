@@ -15,7 +15,8 @@ import (
 type screen int
 
 const (
-	screenPractice screen = iota
+	screenLanding screen = iota
+	screenPractice
 	screenResults
 	screenProgress
 )
@@ -31,6 +32,7 @@ type Model struct {
 	words         []string
 	result        engine.SessionStats
 	unlockedGroup string // newest unlocked group, set when a group unlocks
+	landing       landingState
 	styles        Styles
 	width         int
 	height        int
