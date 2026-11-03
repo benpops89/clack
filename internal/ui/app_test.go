@@ -345,3 +345,40 @@ func TestProgressViewShowsGateStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestEscFromPracticeReturnsToLanding(t *testing.T) {
+	m := testModel(t)
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.screen != screenLanding {
+		t.Fatalf("screen = %d, want landing", m.screen)
+	}
+}
+
+func TestEscFromResultsReturnsToLanding(t *testing.T) {
+	m := testModel(t)
+	guard := 0
+	for m.screen != screenResults {
+		pressRune(t, m, m.runner.Target())
+		guard++
+		if guard > 200 {
+			t.Fatal("lesson did not finish")
+		}
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.screen != screenLanding {
+		t.Fatalf("screen = %d, want landing", m.screen)
+	}
+}
+
+func TestLandingInteractionWorksThroughUpdate(t *testing.T) {
+	m := landingModel(t)
+	m.screen = screenLanding
+	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	if m.landing.cursor != landingWeight {
+		t.Fatalf("cursor = %d, want %d", m.landing.cursor, landingWeight)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.screen != screenPractice {
+		t.Fatalf("screen = %d, want practice", m.screen)
+	}
+}

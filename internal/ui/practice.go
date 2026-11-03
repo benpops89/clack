@@ -19,6 +19,11 @@ func (m *Model) updatePractice(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.prevScreen = m.screen
 		m.screen = screenProgress
 		return m, nil
+	case tea.KeyEsc:
+		// Abandon the lesson: the runner works on a cloned KeyMap, so nothing
+		// is persisted.
+		m.screen = screenLanding
+		return m, nil
 	case tea.KeyCtrlL:
 		m.data.Settings.TokenMode = engine.NextTokenMode(engine.TokenMode(m.data.Settings.TokenMode))
 		_ = store.Save(m.data)

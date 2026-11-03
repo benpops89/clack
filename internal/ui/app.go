@@ -53,7 +53,7 @@ func New() tea.Model {
 }
 
 func (m *Model) Init() tea.Cmd {
-	m.startLesson()
+	m.screen = screenLanding
 	return tea.HideCursor
 }
 
@@ -107,6 +107,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyMsg:
 		switch m.screen {
+		case screenLanding:
+			return m.updateLanding(msg)
 		case screenPractice:
 			return m.updatePractice(msg)
 		case screenResults:
@@ -120,6 +122,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *Model) View() string {
 	switch m.screen {
+	case screenLanding:
+		return m.viewLanding()
 	case screenPractice:
 		return m.viewPractice()
 	case screenResults:

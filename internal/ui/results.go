@@ -18,7 +18,7 @@ func (m *Model) updateResults(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.prevScreen = m.screen
 		m.screen = screenProgress
 	case tea.KeyEsc:
-		m.screen = screenPractice
+		m.screen = screenLanding
 	}
 	return m, nil
 }
