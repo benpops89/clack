@@ -9,6 +9,7 @@ import (
 	"clack/internal/store"
 
 	"github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func landingModel(t *testing.T) *Model {
@@ -124,5 +125,19 @@ func TestLandingHidesBannerWhenSmall(t *testing.T) {
 	}
 	if !strings.Contains(v, "start lesson") {
 		t.Fatal("menu must always render")
+	}
+}
+
+func TestPadBlockEqualisesWidths(t *testing.T) {
+	got := padBlock("ab\nlonger line\nc")
+	lines := strings.Split(got, "\n")
+	want := lipgloss.Width(lines[0])
+	if want != lipgloss.Width("longer line") {
+		t.Fatalf("padded width = %d, want the widest line", want)
+	}
+	for i, line := range lines {
+		if got := lipgloss.Width(line); got != want {
+			t.Fatalf("line %d width %d, want %d", i, got, want)
+		}
 	}
 }

@@ -25,6 +25,21 @@ Keys:
 - `enter` — next lesson (results screen)
 - `esc` — go back
 
+## Landing screen
+
+clack opens on a hub showing the banner, WPM and accuracy sparklines for your
+last 20 sessions, your learning state (rows unlocked, gate progress, focus key),
+and a lesson-setup menu.
+
+- `↑`/`↓` — move between menu rows
+- `←`/`→` — change token length or weighting (saved immediately)
+- `enter` — start a lesson
+- `ctrl+p` — key progress
+- `ctrl+c` — quit
+
+`esc` from practice abandons the current lesson without saving; `esc` from the
+results screen returns to the landing screen.
+
 Typing: letters a–z and space. The cursor advances only on the correct key;
 wrong presses are counted against the key you should have pressed and remain
 visible in red after correction.

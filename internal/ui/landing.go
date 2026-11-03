@@ -91,11 +91,29 @@ func (m *Model) viewLanding() string {
 		blocks = append(blocks, m.learningBlock())
 	}
 	blocks = append(blocks, m.menuBlock())
-	content := strings.Join(blocks, "\n\n")
+	content := padBlock(strings.Join(blocks, "\n\n"))
 	if m.width <= 0 || m.height <= 0 {
 		return content
 	}
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, content)
+}
+
+// padBlock pads every line to the width of the widest line, so lipgloss.Place
+// centres the block as a unit instead of centring each line separately.
+func padBlock(content string) string {
+	lines := strings.Split(content, "\n")
+	width := 0
+	for _, line := range lines {
+		if w := lipgloss.Width(line); w > width {
+			width = w
+		}
+	}
+	for i, line := range lines {
+		if pad := width - lipgloss.Width(line); pad > 0 {
+			lines[i] = line + strings.Repeat(" ", pad)
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // statsBlock renders the WPM and accuracy sparklines plus headline numbers.
@@ -159,7 +177,7 @@ func (m *Model) menuBlock() string {
 	lines := make([]string, 0, len(rows))
 	for i, row := range rows {
 		marker := "  "
-		text := row.label
+		text := fmt.Sprintf("%-14s", row.label)
 		if row.value != "" {
 			text = fmt.Sprintf("%-14s %s", row.label, row.value)
 		}
