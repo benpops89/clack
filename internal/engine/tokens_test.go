@@ -76,3 +76,19 @@ func TestTokenPoolFallbackIsNonEmpty(t *testing.T) {
 		t.Fatal("expected fallback token pool")
 	}
 }
+
+func TestPrevTokenMode(t *testing.T) {
+	if PrevTokenMode(TokenBigrams) != TokenNormal ||
+		PrevTokenMode(TokenShort) != TokenBigrams ||
+		PrevTokenMode(TokenNormal) != TokenShort {
+		t.Fatal("unexpected reverse token mode cycle")
+	}
+}
+
+func TestPrevTokenModeInvertsNext(t *testing.T) {
+	for _, mode := range []TokenMode{TokenBigrams, TokenShort, TokenNormal} {
+		if got := PrevTokenMode(NextTokenMode(mode)); got != mode {
+			t.Fatalf("Prev(Next(%s)) = %s, want %s", mode, got, mode)
+		}
+	}
+}

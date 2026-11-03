@@ -108,3 +108,20 @@ func MeetsLooseFloor(ks *KeyStats) bool {
 		float64(ks.Errors)/float64(ks.Samples) <= LooseMaxErrorRate &&
 		ks.Speed >= LooseMinWPM
 }
+
+// WeakestKey returns the unlocked key with the lowest confidence, which is the
+// key the exercise weighting already boosts most.
+func WeakestKey(unlocked []byte, stats KeyMap, targetWPM float64) (byte, bool) {
+	var weakest byte
+	lowest := 0.0
+	found := false
+	for _, key := range unlocked {
+		conf := Confidence(stats[string(key)], targetWPM)
+		if !found || conf < lowest {
+			lowest = conf
+			weakest = key
+			found = true
+		}
+	}
+	return weakest, found
+}

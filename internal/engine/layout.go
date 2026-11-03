@@ -131,6 +131,24 @@ func (p LayoutProfile) IsUnlocked(stored string, key byte) bool {
 	return false
 }
 
+// RowsUnlocked returns how many complete unlock groups are active. A profile
+// always has at least one row available, so the minimum is 1.
+func (p LayoutProfile) RowsUnlocked(unlocked []byte) int {
+	candidate := ""
+	rows := 0
+	for _, group := range p.UnlockGroups {
+		candidate += group
+		if len(candidate) > len(unlocked) || candidate != string(unlocked[:len(candidate)]) {
+			break
+		}
+		rows++
+	}
+	if rows == 0 {
+		return 1
+	}
+	return rows
+}
+
 // GateStatus reports progress toward unlocking the next physical-row group.
 // The gate is a pacing mechanism: it prevents a difficulty cliff, while the
 // weakness weighting enforces mastery.

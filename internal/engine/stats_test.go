@@ -72,3 +72,17 @@ func TestKeyMapGetAndClone(t *testing.T) {
 		t.Fatal("Clone must not alias the original")
 	}
 }
+
+func TestWeakestKey(t *testing.T) {
+	km := KeyMap{}
+	km["a"] = &KeyStats{Key: "a", Samples: 100, Errors: 0, Speed: 40}
+	km["r"] = &KeyStats{Key: "r", Samples: 100, Errors: 20, Speed: 20}
+	km["s"] = &KeyStats{Key: "s", Samples: 100, Errors: 0, Speed: 38}
+	key, ok := WeakestKey([]byte("ars"), km, 35)
+	if !ok || key != 'r' {
+		t.Fatalf("WeakestKey = %q, ok=%v, want 'r'", key, ok)
+	}
+	if _, ok := WeakestKey(nil, km, 35); ok {
+		t.Fatal("empty unlocked set must report no weakest key")
+	}
+}

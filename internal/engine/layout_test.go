@@ -154,3 +154,19 @@ func TestGateReportsCounts(t *testing.T) {
 		t.Fatalf("unexpected lesson info: %+v", st)
 	}
 }
+
+func TestRowsUnlocked(t *testing.T) {
+	p := DefaultLayout()
+	if got := p.RowsUnlocked([]byte("arstgmneio")); got != 1 {
+		t.Fatalf("home row rows = %d, want 1", got)
+	}
+	if got := p.RowsUnlocked([]byte("arstgmneioqwfpbjluy")); got != 2 {
+		t.Fatalf("home+top rows = %d, want 2", got)
+	}
+	if got := p.RowsUnlocked([]byte("arstgmneioqwfpbjluyzxcdvkh")); got != 3 {
+		t.Fatalf("all rows = %d, want 3", got)
+	}
+	if got := p.RowsUnlocked(nil); got != 1 {
+		t.Fatalf("empty unlocked rows = %d, want 1", got)
+	}
+}

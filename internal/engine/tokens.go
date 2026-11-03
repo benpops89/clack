@@ -32,6 +32,18 @@ func NextTokenMode(mode TokenMode) TokenMode {
 	}
 }
 
+// PrevTokenMode cycles backwards through the manual token-length modes.
+func PrevTokenMode(mode TokenMode) TokenMode {
+	switch mode {
+	case TokenShort:
+		return TokenBigrams
+	case TokenNormal:
+		return TokenShort
+	default:
+		return TokenNormal
+	}
+}
+
 func allowedLetters(unlocked []byte) [26]bool {
 	var allowed [26]bool
 	for _, key := range unlocked {
