@@ -79,8 +79,8 @@ a profile registry plus unlock state that follows the layout.
 
 ### Config files
 
-`internal/layouts/data/*.yaml`, embedded with `go:embed`. One file per board,
-named after its id.
+`internal/layouts/data/*.yaml`, embedded with `go:embed`. One file per board;
+the file's `id` is authoritative, so renaming a file changes nothing.
 
 ```yaml
 id: colemak-dhm-corne
@@ -150,7 +150,6 @@ than a user's startup. Startup treats the error as fatal.
 Validation rules — the existing `LayoutProfile.Validate` plus:
 
 - `id`, `name`, `initial` non-empty; at least one row; no entirely empty row.
-- File name matches `id`.
 - No two files share an `id`.
 - Every letter is `a`–`z`; no duplicates across rows.
 - `initial` equals `unlock_groups[0]`; groups cover the alphabet exactly once.
@@ -260,8 +259,7 @@ Screens are otherwise untouched: `Model.profile` is resolved from the set at
 ## Testing
 
 - `layouts`: embedded files all decode and validate; the four shipped ids are
-  present and exactly those four; ids unique; file names match ids; default
-  present; `List` sorted; unknown id misses; invalid
+  present and exactly those four; ids unique; default present; `List` sorted; unknown id misses; invalid
   fixtures (missing initial, duplicate letter, empty group, uncovered letter,
   duplicate id, bad YAML) are rejected with the file named.
 - `store`: a version 2 JSON fixture migrates in memory to `progress`, and a
