@@ -166,7 +166,7 @@ func (m *Model) viewMenu() string {
 	if m.width >= 50 && m.height >= 12 {
 		blocks = append(blocks, m.styles.footer.Render(fitWidth(m.statusLine(), m.width)))
 	}
-	blocks = append(blocks, m.styles.footer.Render(fitWidth("↑↓ move · enter select · esc back · q quit", m.width)))
+	blocks = append(blocks, m.styles.footer.Render(fitWidth("↑↓ move · enter select · q quit", m.width)))
 	return strings.Join(blocks, "\n\n")
 }
 

@@ -212,12 +212,15 @@ func TestPadBlockEqualisesWidths(t *testing.T) {
 func TestLandingViewShowsMenu(t *testing.T) {
 	m := landingModel(t)
 	out := m.viewLanding()
-	for _, want := range []string{"start lesson", "settings", "progress", "quit", "esc"} {
+	for _, want := range []string{"start lesson", "settings", "progress", "quit", "↑↓ move", "q quit"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("menu missing %q:\n%s", want, out)
 		}
 	}
 	if strings.Contains(out, "wpm") {
 		t.Fatalf("charts still rendered:\n%s", out)
+	}
+	if strings.Contains(out, "esc") {
+		t.Fatalf("menu advertises esc, which does nothing on the menu:\n%s", out)
 	}
 }
