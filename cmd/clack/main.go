@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -37,6 +38,10 @@ func run(args []string, out, errOut io.Writer, start func(tea.Model) error) erro
 	layoutID := fs.String("layout", "", "switch to the layout with this id")
 	list := fs.Bool("list-layouts", false, "list the available layouts and exit")
 	if err := fs.Parse(args); err != nil {
+		// -h/--help prints usage and reports ErrHelp; that is success.
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
 		return err
 	}
 

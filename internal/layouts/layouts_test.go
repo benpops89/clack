@@ -77,6 +77,7 @@ func TestNewFSRejectsInvalid(t *testing.T) {
 		{"uncovered letter", map[string]string{"ok.yaml": "id: ok\nname: Ok\nrows:\n  - {left: abc, right: def}\ninitial: abc\nunlock_groups: [abc]\n"}, "do not cover"},
 		{"initial mismatch", map[string]string{"ok.yaml": "id: ok\nname: Ok\nrows:\n  - {left: abc, right: def}\ninitial: def\nunlock_groups: [abc, def]\n"}, "initial keys do not match"},
 		{"duplicate id", map[string]string{"ok.yaml": valid, "other.yaml": valid}, "duplicate layout id"},
+		{"empty group", map[string]string{"ok.yaml": "id: ok\nname: Ok\nrows:\n  - {left: abc, right: def}\ninitial: abc\nunlock_groups: [abc, \"\", def]\n"}, "is empty"},
 		{"bad yaml", map[string]string{"ok.yaml": "id: [\n"}, "yaml"},
 		{"unknown field", map[string]string{"ok.yaml": valid + "bogus: 1\n"}, "bogus"},
 	}

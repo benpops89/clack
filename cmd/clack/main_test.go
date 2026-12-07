@@ -75,6 +75,21 @@ func TestUnknownLayoutFlagFails(t *testing.T) {
 	}
 }
 
+func TestHelpExitsZero(t *testing.T) {
+	var out, errOut bytes.Buffer
+	started := false
+	err := run([]string{"--help"}, &out, &errOut, func(tea.Model) error { started = true; return nil })
+	if err != nil {
+		t.Fatalf("--help returned err = %v, want nil", err)
+	}
+	if started {
+		t.Fatal("--help started the UI")
+	}
+	if !strings.Contains(errOut.String(), "Usage") {
+		t.Fatalf("--help printed no usage:\n%s", errOut.String())
+	}
+}
+
 func TestNoArgsStartsUI(t *testing.T) {
 	t.Setenv("CLACK_DATA_DIR", t.TempDir())
 	started := 0

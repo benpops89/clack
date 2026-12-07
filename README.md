@@ -74,8 +74,8 @@ there:
 `--list-layouts` prints them, marking the default with `*`:
 
 ```text
-* colemak-dhm-corne	Colemak-DHm · Corne
   colemak-standard	Colemak
+* colemak-dhm-corne	Colemak-DHm · Corne
   dvorak-standard	Dvorak
   qwerty-standard	QWERTY
 ```
@@ -91,7 +91,7 @@ board.
 
 To add a board, add `internal/layouts/data/<id>.yaml` to the registry with its
 id, name, rows, initial keys and unlock groups. Rebuild, then run
-`mise exec -- go test ./internal/layouts` to check it.
+`go test ./internal/layouts` to check it.
 
 Layouts map letters only. clack trains the keys a–z plus space, and does not
 type digits or punctuation.

@@ -70,6 +70,12 @@ func TestLoadMissingReturnsDefault(t *testing.T) {
 	if d.Settings.LessonLen != engine.DefaultLessonLen {
 		t.Fatalf("lesson len = %d, want %d", d.Settings.LessonLen, engine.DefaultLessonLen)
 	}
+	if d.Version != 3 {
+		t.Fatalf("version = %d, want 3", d.Version)
+	}
+	if got := d.LayoutProgress().Unlocked; got != "arstgmneio" {
+		t.Fatalf("unlocked = %q, want arstgmneio", got)
+	}
 }
 
 func TestLoadCorruptBacksUp(t *testing.T) {
@@ -95,6 +101,12 @@ func TestLoadCorruptBacksUp(t *testing.T) {
 	}
 	if _, err := os.Stat(p + ".bak"); err != nil {
 		t.Fatalf("expected corrupt file backed up: %v", err)
+	}
+	if d.Version != 3 {
+		t.Fatalf("version = %d, want 3", d.Version)
+	}
+	if got := d.LayoutProgress().Unlocked; got != "arstgmneio" {
+		t.Fatalf("unlocked = %q, want arstgmneio", got)
 	}
 }
 
