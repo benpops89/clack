@@ -114,8 +114,11 @@ to `viewMenu`; `esc` on `viewMenu` still does nothing.
 - The status line is `Styles.footer` (muted), one line, centred under the
   menu. Footer hint line sits under it, right-aligned when the terminal is
   wide enough for both.
-- Copy: `<board id> · <row state> · <recency>`, where row state is
-  `home row` / `top row` / `bottom row` / `all rows unlocked`, and recency is
+- Copy: `<board id> · <row state> · <recency>`. Row state names the row being
+  trained, which the gate's newest group already identifies: `home row` with
+  one group unlocked, `top row` with two, `all rows unlocked` with three. There
+  is no `bottom row` state — with three unlock groups, clearing the top row is
+  what unlocks the bottom row, so the third state is "finished". Recency is
   `today`, `yesterday`, `N days ago`, or `no sessions yet` when history is
   empty.
 - No charts, no `best`/`avg`, no sessions count.
@@ -150,10 +153,19 @@ from and written to `store.Settings`, never held in UI state.
 
 `↑`/`↓` move, `enter` calls `store.SetLayout(d, id, profile)`, saves, and
 returns to the menu with the new board as the `layout` row's value. `esc`
-cancels. The `*` marks the active board. The right-hand column is the board's
-own progress read from `Settings.Progress` (`home row 2/3` = rows unlocked, or
-`not started` when the entry has no samples), so the picker never implies that
-switching copies progress.
+cancels. The `*` marks the active board.
+
+Selecting a board must also re-resolve the model's active profile: today
+`New` reads `layouts.Set` once and discards it. `Model` therefore keeps the
+`Set` in a new field, and the picker sets `m.profile` to the chosen profile
+after saving. Without that, the menu would show the new board while
+`startLesson`, `unlockedKeys` and the progress screen kept using the old one.
+
+The right-hand column reads the board's own `Settings.Progress` entry: `2 of 3
+rows` when one exists, `not started` when it does not. Because `SetLayout`
+seeds an entry on selection, a board visited once and never trained shows
+`1 of 3 rows` rather than `not started` — truthful, and it avoids adding
+per-board sample counts, which the layouts spec rules out.
 
 ### Small terminals
 
@@ -168,14 +180,16 @@ switching copies progress.
 
 | Screen / view | Keys |
 |---|---|
-| Menu | `↑↓` move, `enter` activate, `q` quit, `ctrl+p` progress, `ctrl+c` quit |
+| Menu | `↑↓` move, `enter` activate |
 | Settings | `↑↓` move, `←→` change (saved), `esc`/`enter` back |
 | Layouts | `↑↓` move, `enter` select and save, `esc` back |
 | Practice | unchanged, plus the footer names `esc hub` |
 | Results | unchanged, plus the footer names `esc hub` |
 
-`q` on the menu is new; today quit is `ctrl+c` only. `q` is not bound in
-practice (it is a typing key).
+Landing-wide, in every one of the three views: `ctrl+c` quits, `q` quits, and
+`ctrl+p` opens the progress screen. Returning from progress preserves the view
+it was opened from, since `prevScreen` is unchanged by sub-views. `q` is new
+and is never bound in practice, where it is a typing key.
 
 ### Removals and adjacent fixes
 
@@ -192,17 +206,21 @@ practice (it is a typing key).
 - Menu: cursor wraps at both ends; `enter` on each row routes to the right
   action (`start` → practice, `layout` → `viewLayouts`, `settings` →
   `viewSettings`, `progress` → progress screen, `quit` → `quit` cmd); `q`
-  quits.
+  and `ctrl+c` quit from the menu and from both sub-views; `ctrl+p` opens
+  progress from a sub-view and returns to that same sub-view.
 - Settings: values cycle in both directions, write through to `Settings` and
   persist; `esc`/`enter` return to the menu; view state resets when
   re-entered.
 - Layouts: picker lists all four boards with `*` on the active one; `enter`
   switches `layout_id`, seeds that board's progress and persists it; the menu's
   `layout` value reflects the switch; `esc` changes nothing; switching to a
-  board keeps the other board's progress.
+  board keeps the other board's progress; after switching, a started lesson
+  draws only that board's unlocked letters (`m.profile` was re-resolved).
+- Layouts column: a board with no `Settings.Progress` entry reads `not
+  started`; an entry with one group unlocked reads `1 of 3 rows`.
 - Status line: with history (recency text), without history (`no sessions
-  yet`), and for each row state (`home row`, `top row`, `bottom row`, `all
-  rows unlocked`).
+  yet`), and for each reachable row state (`home row`, `top row`, `all rows
+  unlocked`).
 - Width: no rendered line exceeds the terminal width at 40, 50 and 80 columns;
   banner hidden below 60 wide; status hidden below 50 wide.
 - Footers: practice and results mention `esc`; practice header contains
