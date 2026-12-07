@@ -1,0 +1,8 @@
+id: colemak-dhm-corne
+name: Colemak-DHm · Corne
+rows:
+  - {left: qwfpb, right: jluy}
+  - {left: arstg, right: mneio}
+  - {left: zxcdv, right: kh}
+initial: arstgmneio
+unlock_groups: [arstgmneio, qwfpbjluy, zxcdvkh]

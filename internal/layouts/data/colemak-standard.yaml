@@ -1,0 +1,8 @@
+id: colemak-standard
+name: Colemak
+rows:
+  - {left: qwfpg, right: jluy}
+  - {left: arstd, right: hneio}
+  - {left: zxcvb, right: km}
+initial: arstdhneio
+unlock_groups: [arstdhneio, qwfpgjluy, zxcvbkm]

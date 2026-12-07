@@ -1,0 +1,8 @@
+id: qwerty-standard
+name: QWERTY
+rows:
+  - {left: qwert, right: yuiop}
+  - {left: asdfg, right: hjkl}
+  - {left: zxcv, right: bnm}
+initial: asdfghjkl
+unlock_groups: [asdfghjkl, qwertyuiop, zxcvbnm]

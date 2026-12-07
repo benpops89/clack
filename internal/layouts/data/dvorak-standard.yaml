@@ -1,0 +1,8 @@
+id: dvorak-standard
+name: Dvorak
+rows:
+  - {left: pyfgc, right: rl}
+  - {left: aoeui, right: dhtns}
+  - {left: qjkxb, right: mwvz}
+initial: aoeuidhtns
+unlock_groups: [aoeuidhtns, pyfgcrl, qjkxbmwvz]
