@@ -189,7 +189,7 @@ The group strings are the row halves concatenated in row order. Write the other 
 |---|---|---|---|
 | `colemak-dhm-corne.yaml` | `qwfpb`/`jluy`, `arstg`/`mneio`, `zxcdv`/`kh` | `arstgmneio` | `[arstgmneio, qwfpbjluy, zxcdvkh]` |
 | `qwerty-standard.yaml` | `qwert`/`yuiop`, `asdfg`/`hjkl`, `zxcv`/`bnm` | `asdfghjkl` | `[asdfghjkl, qwertyuiop, zxcvbnm]` |
-| `colemak-standard.yaml` | `qwfpg`/`jluy`, `arstd`/`hneio`, `zxcvb`/`km` | `arstdhneio` | `[arstdhneio, qwfpjluy, zxcvbkm]` |
+| `colemak-standard.yaml` | `qwfpg`/`jluy`, `arstd`/`hneio`, `zxcvb`/`km` | `arstdhneio` | `[arstdhneio, qwfpgjluy, zxcvbkm]` |
 | `dvorak-standard.yaml` | `pyfgc`/`rl`, `aoeui`/`dhtns`, `qjkxb`/`mwvz` | `aoeuidhtns` | `[aoeuidhtns, pyfgcrl, qjkxbmwvz]` |
 
 Each board's letters are exactly `a`–`z`, once. Names: `Colemak-DHm · Corne`, `QWERTY`, `Colemak`, `Dvorak`.
