@@ -1,6 +1,6 @@
 # Multiple Keyboard Layouts
 
-**Status:** Draft design, pending builder check
+**Status:** Draft design, awaiting owner approval
 **Date:** 2026-12-07
 **Related:** `2026-08-04-colemak-dhm-onboarding-design.md`,
 `2026-10-30-unlock-gate-design.md`, `2026-10-30-landing-screen-design.md`
@@ -10,7 +10,9 @@
 clack teaches exactly one board. `engine.DefaultLayout()` is a Go literal, and
 `store.Normalize` force-resets `layout_id` to it on every load, so a second
 layout cannot exist even by hand-editing JSON. Several people will use one
-install, and they will not all type on Colemak-DHm Corne.
+install, and they will not all type on Colemak-DHm Corne. The first release
+ships four boards: Colemak-DHm on a Corne, and standard-row QWERTY, Colemak and
+Dvorak.
 
 This shard makes layouts data: YAML files compiled into the binary, picked at
 startup, each with its own unlock progress. It deliberately adds no new screens
@@ -53,7 +55,8 @@ same setter this shard introduces.
 - `internal/engine` stays dependency-free; YAML parsing lives elsewhere.
 - One new dependency: `gopkg.in/yaml.v3`.
 - The TUI is alt-screen and keyboard-only; nothing here adds a screen.
-- Existing data at `<data dir>/stats.json` must load, migrate, and re-save.
+- Existing data at `<data dir>/stats.json` must load and migrate, and the next
+  explicit save must write only the new schema.
 
 ## Approaches Considered
 
@@ -90,6 +93,10 @@ initial: arstgmneio
 unlock_groups: [arstgmneio, qwfpbjluy, zxcdvkh]
 ```
 
+A config fuses a board with a letter arrangement: there is no separate board
+shape type. The row halves are the only board-specific data the app uses, and
+the engine sees letters only, so splitting the two axes waits for a heatmap.
+
 - `rows` preserves the physical left/right split, for the future heatmap.
 - `initial` must equal the first unlock group (the row you start on).
 - Unlock groups are ordered; each is a set of letters drawn from the rows.
@@ -98,6 +105,24 @@ unlock_groups: [arstgmneio, qwfpbjluy, zxcdvkh]
 
 A file is decoded into a private DTO and mapped onto `engine.LayoutProfile`, so
 the engine type carries no serialization tags.
+
+### Layouts that ship
+
+Four files land in `internal/layouts/data/`. Each row is split 5/5 across the
+halves where the row allows it, so `rows` still describes left and right hand.
+
+| id | name | rows (left / right) | initial |
+|---|---|---|---|
+| `colemak-dhm-corne` | Colemak-DHm · Corne | `qwfpb`/`jluy`, `arstg`/`mneio`, `zxcdv`/`kh` | `arstgmneio` |
+| `qwerty-standard` | QWERTY | `qwert`/`yuiop`, `asdfg`/`hjkl`, `zxcv`/`bnm` | `asdfghjkl` |
+| `colemak-standard` | Colemak | `qwfpg`/`jluy`, `arstd`/`hneio`, `zxcvb`/`km` | `arstdhneio` |
+| `dvorak-standard` | Dvorak | `pyfgc`/`rl`, `aoeui`/`dhtns`, `qjkxb`/`mwvz` | `aoeuidhtns` |
+
+Unlock groups are one per row, in table order: home, top, bottom. The standard
+boards have no DHm, and their home rows carry a different ten or nine letters,
+which the config expresses without engine changes. The gate's thresholds are
+group-size relative (80% of the newest row, `ceil`), so 7-, 9- and 10-key rows
+need no tuning.
 
 ### Registry
 
@@ -108,7 +133,8 @@ const DefaultID = "colemak-dhm-corne"
 
 type Set struct{ /* by id, sorted list */ }
 
-func All() (Set, error)                                  // embedded files
+func All() (Set, error)                                  // NewFS(embedded files)
+func NewFS(fsys fs.FS) (Set, error)                      // the seam; exported
 func (s Set) Get(id string) (engine.LayoutProfile, bool)
 func (s Set) Default() engine.LayoutProfile              // panics only if All() lied
 func (s Set) List() []engine.LayoutProfile               // sorted by Name
@@ -118,8 +144,8 @@ func (s Set) List() []engine.LayoutProfile               // sorted by Name
 reason. A test asserts `All()` succeeds, so an invalid config fails CI rather
 than a user's startup. Startup treats the error as fatal.
 
-Loader internals decode from an `fs.FS`, with `embed.FS` as the only production
-source and `fstest.MapFS` in tests.
+`NewFS` is exported so tests outside the package can build a set from
+`fstest.MapFS`; `embed.FS` is the only production source.
 
 Validation rules — the existing `LayoutProfile.Validate` plus:
 
@@ -159,8 +185,15 @@ type Settings struct {
 ```go
 type ProfileLookup func(id string) (engine.LayoutProfile, bool)
 
+func DefaultData(defaultProfile engine.LayoutProfile) *Data
+func Load(defaultProfile engine.LayoutProfile, lookup ProfileLookup) (*Data, error)
 func Normalize(d *Data, defaultProfile engine.LayoutProfile, lookup ProfileLookup) bool
 ```
+
+`Load` normalizes on every path that returns data: a missing or corrupt file
+returns `DefaultData` and then normalizes it, so a fresh install has a real
+`layout_id` and a seeded `Progress` entry before the first save. The corrupt
+path keeps its existing `.bak` backup behaviour.
 
 Accessors on `*Data`, so the UI never indexes the map directly:
 
@@ -177,6 +210,11 @@ and no `progress`. `Settings.UnmarshalJSON` decodes legacy fields into
 unexported fields; `Normalize` folds them into `Progress[d.Settings.LayoutID]`,
 then clears them. They are never written back, so a re-save emits only the new
 schema. Marshal stays the default, since the legacy fields are unexported.
+
+**Where migration is written.** `Load` never writes. Migration happens in
+memory, and the file is rewritten only by an existing explicit save: lesson
+completion, a settings change, or `--layout`. Launching the app does not touch
+the user's file, and no save error path is added to startup.
 
 `Normalize` order:
 
@@ -221,31 +259,34 @@ Screens are otherwise untouched: `Model.profile` is resolved from the set at
 
 ## Testing
 
-- `layouts`: embedded files all decode and validate; ids unique; file names
-  match ids; default present; `List` sorted; unknown id misses; invalid
+- `layouts`: embedded files all decode and validate; the four shipped ids are
+  present and exactly those four; ids unique; file names match ids; default
+  present; `List` sorted; unknown id misses; invalid
   fixtures (missing initial, duplicate letter, empty group, uncovered letter,
   duplicate id, bad YAML) are rejected with the file named.
-- `store`: a version 2 JSON fixture migrates to `progress`, and re-marshalling
-  contains no legacy keys; per-layout isolation (unlock on one board, switch,
-  see initial keys, switch back, see progress); unknown `layout_id` falls back
-  without deleting other entries; an invalid prefix resets only its own entry;
-  v3 round-trip.
-- `ui`: `New` honours a persisted non-default layout using a fixture set;
-  existing tests updated for the new signature; no behaviour change on the
-  landing screen.
+- `store`: a version 2 JSON fixture migrates in memory to `progress`, and a
+  save-then-load round-trip contains no legacy keys and no writes on load;
+  defaults are normalized for a fresh install and for a corrupt file;
+  per-layout isolation (unlock on one board, switch, see initial keys, switch
+  back, see progress); unknown `layout_id` falls back without deleting other
+  entries; an invalid prefix resets only its own entry; v3 round-trip.
+- `ui`: `New` honours a persisted non-default layout from the shipped set
+  (e.g. `dvorak-standard`); invalid YAML fixtures go through
+  `layouts.NewFS(fstest.MapFS{...})`; existing tests updated for the new
+  signatures; no behaviour change on the landing screen.
 - `cmd`: flag parsing via a small `run(args, …) error` seam — `--layout`
   persists, unknown id errors, `--list-layouts` prints and exits.
 
 ## Documentation
 
-README gains a "Keyboard layouts" section: what ships, `--layout`,
-`--list-layouts`, per-layout unlock progress versus shared statistics, the
-YAML shape, and the rebuild-to-add step. It notes the letters-only scope.
+README gains a "Keyboard layouts" section: the four shipped boards,
+`--layout`, `--list-layouts`, per-layout unlock progress versus shared
+statistics, the YAML shape, and the rebuild-to-add step. It notes the
+letters-only scope.
 
 ## Left to the Builder
 
 - Exact wording of validation and CLI error messages.
-- Name and shape of the `fs.FS` seam inside `internal/layouts`.
 - Whether `--layout` and `--list-layouts` use `flag` directly or a tiny parser
   struct, and the exact `run` seam for tests.
 - Fixture profiles used by engine and UI tests.
