@@ -20,9 +20,6 @@ func (m *Model) updateProgress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) viewProgress() string {
-	if m.profile.ID == "" {
-		m.profile = engine.DefaultLayout()
-	}
 	var b strings.Builder
 	b.WriteString(m.styles.title.Render("Key progress") + "\n\n")
 	b.WriteString(m.gateSummary() + "\n\n")
@@ -30,7 +27,7 @@ func (m *Model) viewProgress() string {
 	for _, c := range m.profile.AllKeys() {
 		ks := m.data.Keys[string(c)]
 		state := "locked"
-		if m.profile.IsUnlocked(m.data.Settings.Unlocked, c) {
+		if m.profile.IsUnlocked(m.data.LayoutProgress().Unlocked, c) {
 			state = "unlocked"
 		}
 		fmt.Fprintf(&b, "%s   %6d  %5d  %4.0f  %3.0f%%  %s\n",
@@ -43,8 +40,8 @@ func (m *Model) viewProgress() string {
 
 // gateSummary explains why the next row has or has not unlocked yet.
 func (m *Model) gateSummary() string {
-	unlocked := m.profile.UnlockedKeys(m.data.Settings.Unlocked)
-	gate := m.profile.EvaluateGate(unlocked, m.keyMap(), m.data.Settings.TargetWPM, m.data.Settings.LessonsSinceUnlock)
+	unlocked := m.unlockedKeys()
+	gate := m.profile.EvaluateGate(unlocked, m.keyMap(), m.data.Settings.TargetWPM, m.data.LayoutProgress().LessonsSinceUnlock)
 	if gate.Group == "" {
 		return m.styles.footer.Render("gate: all rows unlocked")
 	}

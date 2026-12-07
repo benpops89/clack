@@ -15,13 +15,14 @@ import (
 func landingModel(t *testing.T) *Model {
 	t.Helper()
 	t.Setenv("CLACK_DATA_DIR", t.TempDir())
-	d, err := store.Load()
+	set := testProfiles(t)
+	d, err := store.Load(set.Default(), set.Get)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return &Model{
 		data:    d,
-		profile: engine.DefaultLayout(),
+		profile: set.Default(),
 		rnd:     rand.New(rand.NewSource(1)),
 		styles:  DefaultStyles(),
 		width:   100,
@@ -49,12 +50,13 @@ func TestLandingCursorWraps(t *testing.T) {
 
 func TestLandingCyclesTokenModeAndPersists(t *testing.T) {
 	m := landingModel(t)
+	set := testProfiles(t)
 	m.landing.cursor = landingToken
 	pressLanding(m, tea.KeyMsg{Type: tea.KeyRight})
 	if m.data.Settings.TokenMode != engine.TokenShort {
 		t.Fatalf("token mode = %q, want short", m.data.Settings.TokenMode)
 	}
-	loaded, err := store.Load()
+	loaded, err := store.Load(set.Default(), set.Get)
 	if err != nil {
 		t.Fatal(err)
 	}

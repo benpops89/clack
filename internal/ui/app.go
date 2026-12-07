@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"clack/internal/engine"
+	"clack/internal/layouts"
 	"clack/internal/store"
 	"clack/internal/wordlist"
 
@@ -39,17 +40,22 @@ type Model struct {
 }
 
 // New loads persisted state and returns the app model.
-func New() tea.Model {
-	d, err := store.Load()
+func New(set layouts.Set) tea.Model {
+	defaultProfile := set.Default()
+	d, err := store.Load(defaultProfile, set.Get)
 	if err != nil {
-		d = store.DefaultData()
+		d = store.DefaultData(defaultProfile)
 	}
-	return &Model{
-		data:    d,
-		profile: engine.DefaultLayout(),
-		rnd:     rand.New(rand.NewSource(time.Now().UnixNano())),
-		styles:  DefaultStyles(),
+	profile, ok := set.Get(d.Settings.LayoutID)
+	if !ok {
+		profile = defaultProfile
 	}
+	return &Model{data: d, profile: profile, rnd: rand.New(rand.NewSource(time.Now().UnixNano())), styles: DefaultStyles()}
+}
+
+// unlockedKeys returns the active board's unlocked letters.
+func (m *Model) unlockedKeys() []byte {
+	return m.profile.UnlockedKeys(m.data.LayoutProgress().Unlocked)
 }
 
 func (m *Model) Init() tea.Cmd {
@@ -68,10 +74,7 @@ func (m *Model) keyMap() engine.KeyMap {
 
 // startLesson builds a fresh lesson from the current settings and stats.
 func (m *Model) startLesson() {
-	if m.profile.ID == "" {
-		m.profile = engine.DefaultLayout()
-	}
-	unlocked := m.profile.UnlockedKeys(m.data.Settings.Unlocked)
+	unlocked := m.unlockedKeys()
 	weights := engine.ComputeWeights(unlocked, m.keyMap(), m.data.Settings.Mode)
 	gen := engine.NewGenerator(wordlist.Words(), unlocked, weights, engine.TokenMode(m.data.Settings.TokenMode), m.rnd)
 	m.words = gen.Lesson(m.data.Settings.LessonLen)
@@ -86,15 +89,17 @@ func (m *Model) finishLesson() {
 	m.result = m.runner.Result()
 	store.MergeLesson(m.data, m.runner.Stats(), m.result)
 	if m.data.Settings.Mode == "exercise" {
-		unlocked := m.profile.UnlockedKeys(m.data.Settings.Unlocked)
-		gate := m.profile.EvaluateGate(unlocked, m.keyMap(), m.data.Settings.TargetWPM, m.data.Settings.LessonsSinceUnlock)
+		unlocked := m.unlockedKeys()
+		p := m.data.LayoutProgress()
+		gate := m.profile.EvaluateGate(unlocked, m.keyMap(), m.data.Settings.TargetWPM, p.LessonsSinceUnlock)
 		if gate.CanUnlock {
-			m.data.Settings.Unlocked = string(unlocked) + string(gate.NextGroup)
-			m.data.Settings.LessonsSinceUnlock = 0
+			p.Unlocked = string(unlocked) + string(gate.NextGroup)
+			p.LessonsSinceUnlock = 0
 			m.unlockedGroup = string(gate.NextGroup)
 		} else {
-			m.data.Settings.LessonsSinceUnlock++
+			p.LessonsSinceUnlock++
 		}
+		m.data.SetLayoutProgress(p)
 	}
 	_ = store.Save(m.data)
 	m.screen = screenResults

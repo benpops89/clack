@@ -11,7 +11,7 @@ import (
 
 func TestBootRendersLanding(t *testing.T) {
 	t.Setenv("CLACK_DATA_DIR", t.TempDir())
-	tm := teatest.NewTestModel(t, New(), teatest.WithInitialTermSize(120, 30))
+	tm := teatest.NewTestModel(t, New(testProfiles(t)), teatest.WithInitialTermSize(120, 30))
 	teatest.WaitFor(t, tm.Output(), func(b []byte) bool {
 		return bytes.Contains(b, []byte("token length")) && bytes.Contains(b, []byte("start lesson"))
 	}, teatest.WithDuration(3*time.Second))

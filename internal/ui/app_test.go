@@ -2,26 +2,39 @@ package ui
 
 import (
 	"math/rand"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"clack/internal/engine"
+	"clack/internal/layouts"
 	"clack/internal/store"
 
 	"github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
 
+func testProfiles(t *testing.T) layouts.Set {
+	t.Helper()
+	set, err := layouts.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set
+}
+
 func testModel(t *testing.T) *Model {
 	t.Helper()
 	t.Setenv("CLACK_DATA_DIR", t.TempDir())
-	d, err := store.Load()
+	set := testProfiles(t)
+	d, err := store.Load(set.Default(), set.Get)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d.Settings.LessonLen = 12
-	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m := &Model{data: d, profile: set.Default(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
 	m.startLesson()
 	return m
 }
@@ -126,12 +139,13 @@ func TestModeToggle(t *testing.T) {
 
 func TestUnlockOnConfidentStats(t *testing.T) {
 	t.Setenv("CLACK_DATA_DIR", t.TempDir())
-	d, err := store.Load()
+	set := testProfiles(t)
+	d, err := store.Load(set.Default(), set.Get)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d.Settings.LessonLen = 12
-	for _, c := range engine.DefaultLayout().InitialKeys() {
+	for _, c := range set.Default().InitialKeys() {
 		d.Keys[string(c)] = engine.KeyStats{
 			Key:     string(c),
 			Samples: 50,
@@ -139,7 +153,7 @@ func TestUnlockOnConfidentStats(t *testing.T) {
 			Speed:   40,
 		}
 	}
-	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m := &Model{data: d, profile: set.Default(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
 	m.startLesson()
 	guard := 0
 	for m.screen != screenResults {
@@ -152,7 +166,7 @@ func TestUnlockOnConfidentStats(t *testing.T) {
 	if m.unlockedGroup != "qwfpbjluy" {
 		t.Fatalf("unlockedGroup = %q, want top row", m.unlockedGroup)
 	}
-	if !strings.Contains(m.data.Settings.Unlocked, "qwfpbjluy") {
+	if !strings.Contains(m.data.LayoutProgress().Unlocked, "qwfpbjluy") {
 		t.Fatal("expected top-row keys persisted in unlocked settings")
 	}
 	if !strings.Contains(m.View(), "Unlocked") {
@@ -206,18 +220,19 @@ func TestRenderSpacesAsDots(t *testing.T) {
 func TestTokenModeCyclesAndPersistsImmediately(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("CLACK_DATA_DIR", dir)
-	d := store.DefaultData()
+	set := testProfiles(t)
+	d := store.DefaultData(set.Default())
 	d.Settings.LessonLen = 12
 	if err := store.Save(d); err != nil {
 		t.Fatal(err)
 	}
-	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m := &Model{data: d, profile: set.Default(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
 	m.startLesson()
 	m.Update(tea.KeyMsg{Type: tea.KeyCtrlL})
 	if m.data.Settings.TokenMode != engine.TokenShort {
 		t.Fatalf("mode = %q, want short", m.data.Settings.TokenMode)
 	}
-	loaded, err := store.Load()
+	loaded, err := store.Load(set.Default(), set.Get)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,20 +243,21 @@ func TestTokenModeCyclesAndPersistsImmediately(t *testing.T) {
 
 func TestProfileStartsOnHomeRowAndUnlocksTopGroup(t *testing.T) {
 	t.Setenv("CLACK_DATA_DIR", t.TempDir())
-	d, err := store.Load()
+	set := testProfiles(t)
+	d, err := store.Load(set.Default(), set.Get)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d.Settings.LessonLen = 12
-	d.Settings.Unlocked = "arstgmneio"
+	d.SetLayoutProgress(store.LayoutProgress{Unlocked: "arstgmneio"})
 	for _, c := range []byte("arstgmneio") {
 		d.Keys[string(c)] = engine.KeyStats{Key: string(c), Samples: 100, Errors: 1, Speed: 40}
 	}
-	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m := &Model{data: d, profile: set.Default(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
 	m.startLesson()
 	m.finishLesson()
-	if !strings.Contains(m.data.Settings.Unlocked, "qwfpbjluy") {
-		t.Fatalf("top row was not unlocked: %q", m.data.Settings.Unlocked)
+	if !strings.Contains(m.data.LayoutProgress().Unlocked, "qwfpbjluy") {
+		t.Fatalf("top row was not unlocked: %q", m.data.LayoutProgress().Unlocked)
 	}
 }
 
@@ -275,12 +291,13 @@ func TestProgressBackReturnsToResults(t *testing.T) {
 
 func TestRenderTextConstrainedWidth(t *testing.T) {
 	t.Setenv("CLACK_DATA_DIR", t.TempDir())
-	d, err := store.Load()
+	set := testProfiles(t)
+	d, err := store.Load(set.Default(), set.Get)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d.Settings.LessonLen = 300
-	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m := &Model{data: d, profile: set.Default(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
 	m.startLesson()
 	m.width = 120
 	maxWidth := 120 * 4 / 5 // 80%
@@ -296,38 +313,42 @@ func TestRenderTextConstrainedWidth(t *testing.T) {
 
 func TestFinishLessonIncrementsLessonsSinceUnlock(t *testing.T) {
 	t.Setenv("CLACK_DATA_DIR", t.TempDir())
-	d, err := store.Load()
+	set := testProfiles(t)
+	d, err := store.Load(set.Default(), set.Get)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d.Settings.LessonLen = 12
-	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m := &Model{data: d, profile: set.Default(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
 	m.startLesson()
 	m.finishLesson()
-	if m.data.Settings.LessonsSinceUnlock != 1 {
-		t.Fatalf("lessons since unlock = %d, want 1", m.data.Settings.LessonsSinceUnlock)
+	if m.data.LayoutProgress().LessonsSinceUnlock != 1 {
+		t.Fatalf("lessons since unlock = %d, want 1", m.data.LayoutProgress().LessonsSinceUnlock)
 	}
 }
 
 func TestFinishLessonResetsCounterOnUnlock(t *testing.T) {
 	t.Setenv("CLACK_DATA_DIR", t.TempDir())
-	d, err := store.Load()
+	set := testProfiles(t)
+	d, err := store.Load(set.Default(), set.Get)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d.Settings.LessonLen = 12
-	d.Settings.LessonsSinceUnlock = 7
+	p := d.LayoutProgress()
+	p.LessonsSinceUnlock = 7
+	d.SetLayoutProgress(p)
 	for _, c := range []byte("arstgmneio") {
 		d.Keys[string(c)] = engine.KeyStats{Key: string(c), Samples: 100, Errors: 0, Speed: 40}
 	}
-	m := &Model{data: d, profile: engine.DefaultLayout(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
+	m := &Model{data: d, profile: set.Default(), rnd: rand.New(rand.NewSource(1)), styles: DefaultStyles()}
 	m.startLesson()
 	m.finishLesson()
-	if m.data.Settings.Unlocked != "arstgmneioqwfpbjluy" {
-		t.Fatalf("unlocked = %q, want home+top", m.data.Settings.Unlocked)
+	if m.data.LayoutProgress().Unlocked != "arstgmneioqwfpbjluy" {
+		t.Fatalf("unlocked = %q, want home+top", m.data.LayoutProgress().Unlocked)
 	}
-	if m.data.Settings.LessonsSinceUnlock != 0 {
-		t.Fatalf("counter = %d, want 0 after unlock", m.data.Settings.LessonsSinceUnlock)
+	if m.data.LayoutProgress().LessonsSinceUnlock != 0 {
+		t.Fatalf("counter = %d, want 0 after unlock", m.data.LayoutProgress().LessonsSinceUnlock)
 	}
 	if m.unlockedGroup != "qwfpbjluy" {
 		t.Fatalf("unlockedGroup = %q, want top row", m.unlockedGroup)
@@ -380,5 +401,35 @@ func TestLandingInteractionWorksThroughUpdate(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if m.screen != screenPractice {
 		t.Fatalf("screen = %d, want practice", m.screen)
+	}
+}
+
+func TestNewHonoursPersistedLayout(t *testing.T) {
+	t.Setenv("CLACK_DATA_DIR", t.TempDir())
+	p, err := store.Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw := `{"version":3,"keys":{},"settings":{"target_wpm":35,"lesson_len":200,"mode":"exercise","layout_id":"dvorak-standard","token_mode":"bigrams","progress":{"dvorak-standard":{"unlocked":"aoeuidhtns","lessons_since_unlock":0}}},"history":[]}`
+	if err := os.WriteFile(p, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := New(testProfiles(t)).(*Model)
+	if m.profile.ID != "dvorak-standard" {
+		t.Fatalf("profile = %q, want dvorak-standard", m.profile.ID)
+	}
+	if got := string(m.unlockedKeys()); got != "aoeuidhtns" {
+		t.Fatalf("unlocked = %q, want aoeuidhtns", got)
+	}
+	m.startLesson()
+	for _, w := range m.words {
+		for i := 0; i < len(w); i++ {
+			if !strings.Contains("aoeuidhtns", w[i:i+1]) {
+				t.Fatalf("word %q uses locked letter %q", w, w[i:i+1])
+			}
+		}
 	}
 }

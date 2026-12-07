@@ -10,8 +10,17 @@ func confidentStats(keys []byte) KeyMap {
 	return stats
 }
 
-func TestDefaultLayout(t *testing.T) {
-	p := DefaultLayout()
+func testProfile() LayoutProfile {
+	return LayoutProfile{
+		ID: "colemak-dhm-corne", Name: "Colemak-DHm · Corne",
+		Rows:         []LayoutRow{{Left: "qwfpb", Right: "jluy"}, {Left: "arstg", Right: "mneio"}, {Left: "zxcdv", Right: "kh"}},
+		Initial:      "arstgmneio",
+		UnlockGroups: []string{"arstgmneio", "qwfpbjluy", "zxcdvkh"},
+	}
+}
+
+func TestFixtureProfile(t *testing.T) {
+	p := testProfile()
 	if p.ID != "colemak-dhm-corne" {
 		t.Fatalf("ID = %q", p.ID)
 	}
@@ -24,7 +33,7 @@ func TestDefaultLayout(t *testing.T) {
 }
 
 func TestLayoutUnlockGroups(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	if got := string(p.UnlockedKeys("")); got != "arstgmneio" {
 		t.Fatalf("empty unlock = %q", got)
 	}
@@ -36,17 +45,17 @@ func TestLayoutUnlockGroups(t *testing.T) {
 }
 
 func TestLayoutRejectsMalformedUnlocks(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	if got := string(p.UnlockedKeys("eniarlt")); got != "arstgmneio" {
 		t.Fatalf("old frequency unlock = %q", got)
 	}
 	if p.Validate() != nil {
-		t.Fatal("default profile must validate")
+		t.Fatal("fixture profile must validate")
 	}
 }
 
 func TestLayoutDoesNotUnlockWhenTooManyKeysAreWeak(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	stats := confidentStats(p.InitialKeys())
 	// The fast path needs 8 of 10 home-row keys; three weak keys block it.
 	stats["t"].Speed = 5
@@ -67,7 +76,7 @@ func statsFor(keys string, speed float64, samples int, errors int) KeyMap {
 }
 
 func TestGateFastPathAllowsOneStraggler(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	unlocked := string(p.UnlockGroups[0]) + p.UnlockGroups[1] // home + top (19 keys)
 	km := statsFor(unlocked, 40, 100, 0)
 	// One top-row key is slow: still 8 of 9 confident.
@@ -82,7 +91,7 @@ func TestGateFastPathAllowsOneStraggler(t *testing.T) {
 }
 
 func TestGateFastPathBlocksWithTwoWeakGroupKeys(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	unlocked := string(p.UnlockGroups[0]) + p.UnlockGroups[1]
 	km := statsFor(unlocked, 40, 100, 0)
 	km["q"] = &KeyStats{Key: "q", Samples: 100, Speed: 10}
@@ -93,7 +102,7 @@ func TestGateFastPathBlocksWithTwoWeakGroupKeys(t *testing.T) {
 }
 
 func TestGateFastPathBlocksOnOlderRegression(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	unlocked := string(p.UnlockGroups[0]) + p.UnlockGroups[1]
 	km := statsFor(unlocked, 40, 100, 0)
 	km["a"] = &KeyStats{Key: "a", Samples: 100, Errors: 0, Speed: 12} // older key regressed
@@ -103,7 +112,7 @@ func TestGateFastPathBlocksOnOlderRegression(t *testing.T) {
 }
 
 func TestGateBackstopUnlocksAfterLessons(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	unlocked := string(p.UnlockGroups[0]) + p.UnlockGroups[1]
 	// Newest group is merely functional (below target speed, above loose floor).
 	km := statsFor(unlocked, 40, 100, 0)
@@ -119,7 +128,7 @@ func TestGateBackstopUnlocksAfterLessons(t *testing.T) {
 }
 
 func TestGateBackstopRespectsLooseFloor(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	unlocked := string(p.UnlockGroups[0]) + p.UnlockGroups[1]
 	km := statsFor(unlocked, 40, 100, 0)
 	// Two keys below the loose floor: the fast path fails (7 of 9 confident)
@@ -132,7 +141,7 @@ func TestGateBackstopRespectsLooseFloor(t *testing.T) {
 }
 
 func TestGateFastPathToleratesOneBrokenKey(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	unlocked := string(p.UnlockGroups[0]) + p.UnlockGroups[1]
 	km := statsFor(unlocked, 40, 100, 0)
 	km["q"] = &KeyStats{Key: "q", Samples: 100, Errors: 0, Speed: 5}
@@ -143,7 +152,7 @@ func TestGateFastPathToleratesOneBrokenKey(t *testing.T) {
 }
 
 func TestGateReportsCounts(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	unlocked := p.UnlockGroups[0]
 	km := statsFor(string(unlocked), 40, 100, 0)
 	st := p.EvaluateGate([]byte(unlocked), km, 35, 3)
@@ -156,7 +165,7 @@ func TestGateReportsCounts(t *testing.T) {
 }
 
 func TestRowsUnlocked(t *testing.T) {
-	p := DefaultLayout()
+	p := testProfile()
 	if got := p.RowsUnlocked([]byte("arstgmneio")); got != 1 {
 		t.Fatalf("home row rows = %d, want 1", got)
 	}
@@ -168,5 +177,23 @@ func TestRowsUnlocked(t *testing.T) {
 	}
 	if got := p.RowsUnlocked(nil); got != 1 {
 		t.Fatalf("empty unlocked rows = %d, want 1", got)
+	}
+}
+
+func TestGateUnlocksSevenKeyRow(t *testing.T) {
+	p := LayoutProfile{
+		ID: "dvorak", Name: "Dvorak",
+		Rows:         []LayoutRow{{Left: "pyfgc", Right: "rl"}, {Left: "aoeui", Right: "dhtns"}, {Left: "qjkxb", Right: "mwvz"}},
+		Initial:      "aoeuidhtns",
+		UnlockGroups: []string{"aoeuidhtns", "pyfgcrl", "qjkxbmwvz"},
+	}
+	unlocked := []byte("aoeuidhtnspyfgcrl")
+	stats := confidentStats([]byte("aoeuidhtnspyfgcr"))
+	got := p.EvaluateGate(unlocked, stats, 35, 0)
+	if got.Required != 6 || got.Confident != 6 {
+		t.Fatalf("required/confident = %d/%d, want 6/6", got.Required, got.Confident)
+	}
+	if !got.CanUnlock {
+		t.Fatal("7-key row should unlock at 6/7 confident")
 	}
 }

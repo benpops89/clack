@@ -18,27 +18,6 @@ type LayoutProfile struct {
 	UnlockGroups []string
 }
 
-// DefaultLayout returns the built-in Colemak-DHm Corne profile.
-func DefaultLayout() LayoutProfile {
-	return LayoutProfile{
-		ID:   "colemak-dhm-corne",
-		Name: "Colemak-DHm Corne",
-		Rows: []LayoutRow{
-			{Left: "qwfpb", Right: "jluy"},
-			{Left: "arstg", Right: "mneio"},
-			{Left: "zxcdv", Right: "kh"},
-		},
-		Initial:      "arstgmneio",
-		UnlockGroups: []string{"arstgmneio", "qwfpbjluy", "zxcdvkh"},
-	}
-}
-
-// ProfileForID resolves the currently supported profile ID.
-func ProfileForID(id string) (LayoutProfile, bool) {
-	profile := DefaultLayout()
-	return profile, id == profile.ID
-}
-
 // Validate verifies that rows, initial keys, and unlock groups describe the
 // same duplicate-free alphabet.
 func (p LayoutProfile) Validate() error {

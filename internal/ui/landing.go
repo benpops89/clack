@@ -75,9 +75,6 @@ func (m *Model) cycleLandingValue(forward bool) {
 
 // viewLanding renders the hub screen, hiding blocks that do not fit.
 func (m *Model) viewLanding() string {
-	if m.profile.ID == "" {
-		m.profile = engine.DefaultLayout()
-	}
 	var blocks []string
 	if m.width >= 60 && m.height >= 20 {
 		var bannerText strings.Builder
@@ -142,9 +139,9 @@ func (m *Model) statsBlock() string {
 
 // learningBlock shows rows unlocked, the gate line, and the focus key.
 func (m *Model) learningBlock() string {
-	unlocked := m.profile.UnlockedKeys(m.data.Settings.Unlocked)
+	unlocked := m.unlockedKeys()
 	rows := m.profile.RowsUnlocked(unlocked)
-	gate := m.profile.EvaluateGate(unlocked, m.keyMap(), m.data.Settings.TargetWPM, m.data.Settings.LessonsSinceUnlock)
+	gate := m.profile.EvaluateGate(unlocked, m.keyMap(), m.data.Settings.TargetWPM, m.data.LayoutProgress().LessonsSinceUnlock)
 	var gateLine string
 	if gate.Group == "" {
 		gateLine = "all rows unlocked"
