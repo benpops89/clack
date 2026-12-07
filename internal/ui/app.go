@@ -37,6 +37,8 @@ type Model struct {
 	styles        Styles
 	width         int
 	height        int
+	set           layouts.Set
+	now           func() time.Time
 }
 
 // New loads persisted state and returns the app model.
@@ -50,7 +52,7 @@ func New(set layouts.Set) tea.Model {
 	if !ok {
 		profile = defaultProfile
 	}
-	return &Model{data: d, profile: profile, rnd: rand.New(rand.NewSource(time.Now().UnixNano())), styles: DefaultStyles()}
+	return &Model{data: d, profile: profile, set: set, rnd: rand.New(rand.NewSource(time.Now().UnixNano())), styles: DefaultStyles(), now: time.Now}
 }
 
 // unlockedKeys returns the active board's unlocked letters.

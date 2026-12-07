@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"clack/internal/engine"
 	"clack/internal/store"
@@ -11,24 +12,40 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Landing menu rows.
+// landingView is the sub-view shown inside the landing screen.
+type landingView int
+
 const (
-	landingToken = iota
-	landingWeight
-	landingStart
-	landingRows
+	viewMenu landingView = iota
+	viewSettings
+	viewLayouts
+)
+
+// Menu rows.
+const (
+	menuStart = iota
+	menuSettings
+	menuProgress
+	menuQuit
+	menuRows
+)
+
+// Settings rows.
+const (
+	settingsToken = iota
+	settingsWeight
+	settingsRows
 )
 
 // landingState holds UI-local state for the landing screen. Lesson values live
 // in store.Settings, not here.
 type landingState struct {
+	view   landingView
 	cursor int
 }
 
-// sparklineWidth is how many recent sessions the charts plot.
-const sparklineWidth = 20
-
-// updateLanding handles keys on the landing screen.
+// updateLanding handles keys on the landing screen. Landing-wide keys run
+// first, then the current sub-view handles the rest.
 func (m *Model) updateLanding(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.Type {
 	case tea.KeyCtrlC:
@@ -36,38 +53,81 @@ func (m *Model) updateLanding(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case tea.KeyCtrlP:
 		m.prevScreen = screenLanding
 		m.screen = screenProgress
+		return m, nil
+	case tea.KeyRunes:
+		if len(msg.Runes) > 0 && msg.Runes[0] == 'q' {
+			return m, tea.Quit
+		}
+		return m, nil
+	}
+	switch m.landing.view {
+	case viewSettings:
+		return m.updateSettings(msg)
+	default:
+		return m.updateMenu(msg)
+	}
+}
+
+// updateMenu handles keys on the main menu.
+func (m *Model) updateMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.Type {
 	case tea.KeyUp:
-		m.landing.cursor = (m.landing.cursor + landingRows - 1) % landingRows
+		m.landing.cursor = (m.landing.cursor + menuRows - 1) % menuRows
 	case tea.KeyDown:
-		m.landing.cursor = (m.landing.cursor + 1) % landingRows
-	case tea.KeyLeft:
-		m.cycleLandingValue(false)
-	case tea.KeyRight:
-		m.cycleLandingValue(true)
+		m.landing.cursor = (m.landing.cursor + 1) % menuRows
 	case tea.KeyEnter:
-		m.startLesson()
+		switch m.landing.cursor {
+		case menuStart:
+			m.startLesson()
+		case menuSettings:
+			m.landing.view = viewSettings
+			m.landing.cursor = 0
+		case menuProgress:
+			m.prevScreen = screenLanding
+			m.screen = screenProgress
+		case menuQuit:
+			return m, tea.Quit
+		}
 	}
 	return m, nil
 }
 
-// cycleLandingValue changes the selected row's value and persists it.
-func (m *Model) cycleLandingValue(forward bool) {
+// updateSettings handles keys on the settings sub-view.
+func (m *Model) updateSettings(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.Type {
+	case tea.KeyUp:
+		m.landing.cursor = (m.landing.cursor + settingsRows - 1) % settingsRows
+	case tea.KeyDown:
+		m.landing.cursor = (m.landing.cursor + 1) % settingsRows
+	case tea.KeyLeft:
+		m.cycleSetting(false)
+	case tea.KeyRight:
+		m.cycleSetting(true)
+	case tea.KeyEsc, tea.KeyEnter:
+		m.landing.view = viewMenu
+		m.landing.cursor = 0
+	}
+	return m, nil
+}
+
+// cycleSetting changes the selected setting's value and persists it.
+func (m *Model) cycleSetting(forward bool) {
 	switch m.landing.cursor {
-	case landingToken:
+	case settingsToken:
 		mode := engine.TokenMode(m.data.Settings.TokenMode)
 		if forward {
 			m.data.Settings.TokenMode = engine.NextTokenMode(mode)
 		} else {
 			m.data.Settings.TokenMode = engine.PrevTokenMode(mode)
 		}
-	case landingWeight:
+	case settingsWeight:
 		// There are only two weighting modes, so either direction toggles.
 		if m.data.Settings.Mode == "exercise" {
 			m.data.Settings.Mode = "practice"
 		} else {
 			m.data.Settings.Mode = "exercise"
 		}
-	case landingStart:
+	default:
 		return
 	}
 	_ = store.Save(m.data)
@@ -75,24 +135,128 @@ func (m *Model) cycleLandingValue(forward bool) {
 
 // viewLanding renders the hub screen, hiding blocks that do not fit.
 func (m *Model) viewLanding() string {
-	var blocks []string
-	if m.width >= 60 && m.height >= 20 {
-		var bannerText strings.Builder
-		for _, line := range banner() {
-			bannerText.WriteString(m.styles.title.Render(line) + "\n")
-		}
-		blocks = append(blocks, strings.TrimRight(bannerText.String(), "\n"))
+	var content string
+	switch m.landing.view {
+	case viewSettings:
+		content = m.viewSettings()
+	default:
+		content = m.viewMenu()
 	}
-	blocks = append(blocks, m.statsBlock())
-	if m.height >= 12 {
-		blocks = append(blocks, m.learningBlock())
-	}
-	blocks = append(blocks, m.menuBlock())
-	content := padBlock(strings.Join(blocks, "\n\n"))
+	content = padBlock(content)
 	if m.width <= 0 || m.height <= 0 {
 		return content
 	}
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, content)
+}
+
+// viewMenu renders the main menu: banner, blurb, rows, status line, and hints.
+func (m *Model) viewMenu() string {
+	var blocks []string
+	if m.width >= 60 && m.height >= 20 {
+		var bannerText strings.Builder
+		for _, line := range banner() {
+			bannerText.WriteString(m.styles.title.Render(fitWidth(line, m.width)) + "\n")
+		}
+		blocks = append(blocks, strings.TrimRight(bannerText.String(), "\n"))
+	}
+	if m.width >= 50 {
+		blocks = append(blocks, fitWidth("a terminal trainer for learning a keyboard layout", m.width))
+	}
+	blocks = append(blocks, m.menuRows())
+	if m.width >= 50 && m.height >= 12 {
+		blocks = append(blocks, m.styles.footer.Render(fitWidth(m.statusLine(), m.width)))
+	}
+	blocks = append(blocks, m.styles.footer.Render(fitWidth("↑↓ move · enter select · esc back · q quit", m.width)))
+	return strings.Join(blocks, "\n\n")
+}
+
+// menuRows renders the four menu rows with the cursor marker.
+func (m *Model) menuRows() string {
+	labels := []string{"start lesson", "settings", "progress", "quit"}
+	lines := make([]string, 0, len(labels))
+	for i, label := range labels {
+		marker := "  "
+		if i == m.landing.cursor {
+			marker = "› "
+		}
+		line := fitWidth(marker+label, m.width)
+		if i == m.landing.cursor {
+			line = m.styles.current.Render(line)
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// viewSettings renders the settings sub-view: token length and weighting.
+func (m *Model) viewSettings() string {
+	var b strings.Builder
+	b.WriteString(m.styles.title.Render(fitWidth("settings", m.width)))
+	b.WriteString("\n\n")
+	rows := []struct {
+		label string
+		value string
+	}{
+		{"token length", string(m.data.Settings.TokenMode)},
+		{"weighting", m.data.Settings.Mode},
+	}
+	for i, row := range rows {
+		marker := "  "
+		if i == m.landing.cursor {
+			marker = "› "
+		}
+		line := fitWidth(fmt.Sprintf("%s%-14s %s", marker, row.label, row.value), m.width)
+		if i == m.landing.cursor {
+			line = m.styles.current.Render(line)
+		}
+		b.WriteString(line + "\n")
+	}
+	b.WriteString("\n" + m.styles.footer.Render(fitWidth("←→ change · esc back", m.width)))
+	return b.String()
+}
+
+// statusLine combines the active layout, row state, and recency into one
+// muted line.
+func (m *Model) statusLine() string {
+	return fmt.Sprintf("%s · %s · %s", m.data.Settings.LayoutID, m.rowState(), m.recency())
+}
+
+// rowState names how much of the board has been unlocked.
+func (m *Model) rowState() string {
+	rows := m.profile.RowsUnlocked(m.unlockedKeys())
+	if rows >= len(m.profile.UnlockGroups) {
+		return "all rows unlocked"
+	}
+	switch rows {
+	case 1:
+		return "home row"
+	case 2:
+		return "top row"
+	}
+	return fmt.Sprintf("%d of %d rows", rows, len(m.profile.UnlockGroups))
+}
+
+// recency describes when the newest session happened, in calendar days.
+func (m *Model) recency() string {
+	now := time.Now()
+	if m.now != nil {
+		now = m.now()
+	}
+	if len(m.data.History) == 0 {
+		return "no sessions yet"
+	}
+	last := m.data.History[len(m.data.History)-1].StartedAt
+	nowDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	lastDay := time.Date(last.Year(), last.Month(), last.Day(), 0, 0, 0, 0, time.Local)
+	days := int(nowDay.Sub(lastDay) / (24 * time.Hour))
+	switch days {
+	case 0:
+		return "today"
+	case 1:
+		return "yesterday"
+	default:
+		return fmt.Sprintf("%d days ago", days)
+	}
 }
 
 // padBlock pads every line to the width of the widest line, so lipgloss.Place
@@ -113,76 +277,19 @@ func padBlock(content string) string {
 	return strings.Join(lines, "\n")
 }
 
-// statsBlock renders the WPM and accuracy sparklines plus headline numbers.
-func (m *Model) statsBlock() string {
-	history := m.data.History
-	if len(history) < 2 {
-		return m.styles.footer.Render("not enough sessions yet")
+// fitWidth truncates a plain line so its rendered width never exceeds w,
+// appending an ellipsis when it cuts. Callers must truncate before styling,
+// since truncating styled output would cut escape sequences.
+func fitWidth(s string, w int) string {
+	if w <= 0 || lipgloss.Width(s) <= w {
+		return s
 	}
-	recent := history
-	if len(recent) > sparklineWidth {
-		recent = recent[len(recent)-sparklineWidth:]
-	}
-	wpm := make([]float64, len(recent))
-	acc := make([]float64, len(recent))
-	for i, s := range recent {
-		wpm[i] = s.WPM
-		acc[i] = s.Accuracy * 100
-	}
-	h := summarize(history)
-	wpmLine := fmt.Sprintf("wpm  %s   best %.0f · avg %.0f",
-		m.styles.title.Render(sparkline(wpm, sparklineWidth)), h.BestWPM, h.AvgWPM)
-	accLine := fmt.Sprintf("acc  %s   best %.0f%% · avg %.0f%% · %d sessions",
-		m.styles.done.Render(sparkline(acc, sparklineWidth)), h.BestAcc*100, h.AvgAcc*100, h.Sessions)
-	return wpmLine + "\n" + accLine
-}
-
-// learningBlock shows rows unlocked, the gate line, and the focus key.
-func (m *Model) learningBlock() string {
-	unlocked := m.unlockedKeys()
-	rows := m.profile.RowsUnlocked(unlocked)
-	gate := m.profile.EvaluateGate(unlocked, m.keyMap(), m.data.Settings.TargetWPM, m.data.LayoutProgress().LessonsSinceUnlock)
-	var gateLine string
-	if gate.Group == "" {
-		gateLine = "all rows unlocked"
-	} else {
-		remaining := gate.Backstop - gate.LessonsSince
-		if remaining < 0 {
-			remaining = 0
+	var b strings.Builder
+	for _, r := range s {
+		if lipgloss.Width(b.String()+string(r)) > w-1 {
+			break
 		}
-		gateLine = fmt.Sprintf("gate: %s %d/%d confident · backstop in %d",
-			gate.Group, gate.Confident, gate.GroupSize, remaining)
+		b.WriteRune(r)
 	}
-	stateLine := fmt.Sprintf("rows %d/%d · %s", rows, len(m.profile.UnlockGroups), gateLine)
-	focusLine := ""
-	if key, ok := engine.WeakestKey(unlocked, m.keyMap(), m.data.Settings.TargetWPM); ok {
-		focusLine = fmt.Sprintf("\nfocus: %s", string(key))
-	}
-	return m.styles.footer.Render(stateLine + focusLine)
-}
-
-// menuBlock renders the lesson setup menu with the cursor marker.
-func (m *Model) menuBlock() string {
-	rows := []struct {
-		label string
-		value string
-	}{
-		{"token length", string(m.data.Settings.TokenMode)},
-		{"weighting", m.data.Settings.Mode},
-		{"start lesson", ""},
-	}
-	lines := make([]string, 0, len(rows))
-	for i, row := range rows {
-		marker := "  "
-		text := fmt.Sprintf("%-14s", row.label)
-		if row.value != "" {
-			text = fmt.Sprintf("%-14s %s", row.label, row.value)
-		}
-		if i == m.landing.cursor {
-			marker = "› "
-			text = m.styles.current.Render(text)
-		}
-		lines = append(lines, marker+text)
-	}
-	return strings.Join(lines, "\n")
+	return b.String() + "…"
 }

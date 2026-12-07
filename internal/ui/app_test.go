@@ -395,12 +395,26 @@ func TestLandingInteractionWorksThroughUpdate(t *testing.T) {
 	m := landingModel(t)
 	m.screen = screenLanding
 	m.Update(tea.KeyMsg{Type: tea.KeyDown})
-	if m.landing.cursor != landingWeight {
-		t.Fatalf("cursor = %d, want %d", m.landing.cursor, landingWeight)
+	if m.landing.cursor != menuSettings {
+		t.Fatalf("cursor = %d, want %d", m.landing.cursor, menuSettings)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if m.screen != screenPractice {
-		t.Fatalf("screen = %d, want practice", m.screen)
+	if m.landing.view != viewSettings || m.landing.cursor != 0 {
+		t.Fatalf("view %d cursor %d, want settings/0", m.landing.view, m.landing.cursor)
+	}
+}
+
+func TestQDuringPracticeTypesQ(t *testing.T) {
+	m := landingModel(t)
+	m.screen = screenPractice
+	m.words = []string{"q"}
+	m.runner = engine.NewRunner(m.words, m.keyMap())
+	_, cmd := m.updatePractice(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	if cmd != nil {
+		t.Fatal("q during practice returned a command; it must type")
+	}
+	if m.runner.Pos() != 1 {
+		t.Fatalf("pos = %d, want 1: q must type, not quit", m.runner.Pos())
 	}
 }
 
