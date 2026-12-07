@@ -80,6 +80,26 @@ func TestMenuQuitRowQuits(t *testing.T) {
 	}
 }
 
+func TestQuitFromEveryLandingView(t *testing.T) {
+	msgs := []tea.KeyMsg{
+		{Type: tea.KeyRunes, Runes: []rune{'q'}},
+		{Type: tea.KeyCtrlC},
+	}
+	for _, view := range []landingView{viewMenu, viewSettings, viewLayouts} {
+		for _, msg := range msgs {
+			m := landingModel(t)
+			m.landing.view = view
+			_, cmd := pressLanding(m, msg)
+			if cmd == nil {
+				t.Fatalf("view %d, msg %+v: no quit command", view, msg)
+			}
+			if m.screen != screenLanding {
+				t.Fatalf("view %d, msg %+v: screen = %d, want landing", view, msg, m.screen)
+			}
+		}
+	}
+}
+
 func TestSettingsCyclesAndPersists(t *testing.T) {
 	m := landingModel(t)
 	m.set = testProfiles(t)
@@ -157,6 +177,19 @@ func TestStatusLineRecency(t *testing.T) {
 	}
 }
 
+func TestRecencySpringForwardDay(t *testing.T) {
+	m := landingModel(t)
+	m.now = func() time.Time {
+		return time.Date(2026, 3, 30, 12, 0, 0, 0, time.Local)
+	}
+	m.data.History = []engine.SessionStats{{
+		StartedAt: time.Date(2026, 3, 29, 12, 0, 0, 0, time.Local),
+	}}
+	if got := m.recency(); got != "yesterday" {
+		t.Fatalf("recency = %q, want %q", got, "yesterday")
+	}
+}
+
 func TestLandingLinesFitWidth(t *testing.T) {
 	for _, w := range []int{40, 50, 80} {
 		for _, view := range []landingView{viewMenu, viewSettings, viewLayouts} {
@@ -193,6 +226,18 @@ func TestLandingHidesBannerWhenSmall(t *testing.T) {
 	}
 	if !strings.Contains(v, "start lesson") {
 		t.Fatal("menu must always render")
+	}
+}
+
+func TestStatusLineHiddenBelow50Columns(t *testing.T) {
+	m := landingModel(t)
+	m.width, m.height = 45, 24
+	if out := m.viewLanding(); strings.Contains(out, m.statusLine()) {
+		t.Fatalf("status line visible at 45 cols:\n%s", out)
+	}
+	m.width, m.height = 60, 24
+	if out := m.viewLanding(); !strings.Contains(out, m.statusLine()) {
+		t.Fatalf("status line missing at 60 cols:\n%s", out)
 	}
 }
 
@@ -243,6 +288,28 @@ func TestLayoutViewListsBoards(t *testing.T) {
 	}
 }
 
+func TestLayoutPickerRowCount(t *testing.T) {
+	m := landingModel(t)
+	p, ok := m.set.Get("colemak-standard")
+	if !ok {
+		t.Fatal("colemak-standard missing")
+	}
+	m.data.Settings.Progress["colemak-standard"] = store.LayoutProgress{Unlocked: p.UnlockGroups[0]}
+	out := m.viewLayouts()
+	var row string
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "colemak-standard") {
+			row = line
+		}
+	}
+	if row == "" {
+		t.Fatal("colemak-standard row missing")
+	}
+	if !strings.Contains(row, "1 of 3 rows") {
+		t.Fatalf("colemak-standard row = %q, want %q", row, "1 of 3 rows")
+	}
+}
+
 func TestLayoutSelectSwitchesPersistsAndResolves(t *testing.T) {
 	set := testProfiles(t)
 	m := landingModel(t)
@@ -281,11 +348,15 @@ func TestLayoutSelectOnActiveBoardIsNoOp(t *testing.T) {
 	set := testProfiles(t)
 	m := landingModel(t)
 	m.set = set
+	m.landing.view = viewLayouts
 	before := m.data.LayoutProgress()
 	p, _ := set.Get("colemak-dhm-corne")
 	m.selectLayout(p)
 	if m.data.LayoutProgress() != before {
 		t.Fatalf("active board re-seeded: %+v → %+v", before, m.data.LayoutProgress())
+	}
+	if m.landing.view != viewMenu {
+		t.Fatalf("view = %d, want menu", m.landing.view)
 	}
 }
 

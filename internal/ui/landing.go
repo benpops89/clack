@@ -291,14 +291,14 @@ func (m *Model) viewLayouts() string {
 // active profile, and returns to the menu. Selecting the already-active board
 // is a no-op.
 func (m *Model) selectLayout(p engine.LayoutProfile) {
+	m.landing.view = viewMenu
+	m.landing.cursor = 0
 	if p.ID == m.data.Settings.LayoutID {
 		return
 	}
 	store.SetLayout(m.data, p.ID, p)
 	_ = store.Save(m.data)
 	m.profile = p
-	m.landing.view = viewMenu
-	m.landing.cursor = 0
 }
 
 // statusLine combines the active layout, row state, and recency into one
@@ -332,9 +332,15 @@ func (m *Model) recency() string {
 		return "no sessions yet"
 	}
 	last := m.data.History[len(m.data.History)-1].StartedAt
-	nowDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
-	lastDay := time.Date(last.Year(), last.Month(), last.Day(), 0, 0, 0, 0, time.Local)
+	// Build each day's midnight in UTC from its local calendar date, so a DST
+	// transition can never turn "yesterday" into 23 hours and hence "today".
+	// The subtraction is then always a whole number of days.
+	nowDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	lastDay := time.Date(last.Year(), last.Month(), last.Day(), 0, 0, 0, 0, time.UTC)
 	days := int(nowDay.Sub(lastDay) / (24 * time.Hour))
+	if days < 0 {
+		days = 0
+	}
 	switch days {
 	case 0:
 		return "today"
@@ -377,5 +383,5 @@ func fitWidth(s string, w int) string {
 		}
 		b.WriteRune(r)
 	}
-	return b.String() + "…"
+	return strings.TrimRight(b.String(), " ") + "…"
 }

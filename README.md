@@ -34,7 +34,7 @@ single muted status line. The five rows are:
 - `layout` — open the board picker: choose a board, see how many of its rows are
   unlocked. `enter` selects, `esc` goes back
 - `settings` — open the settings sub-view: token length and weighting. `←`/`→`
-  changes the value (saved immediately), `esc` goes back
+  changes the value (saved immediately), `esc`/`enter` goes back
 - `progress` — key progress, same as `ctrl+p`
 - `quit` — leave clack
 
