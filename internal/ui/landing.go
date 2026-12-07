@@ -24,6 +24,7 @@ const (
 // Menu rows.
 const (
 	menuStart = iota
+	menuLayout
 	menuSettings
 	menuProgress
 	menuQuit
@@ -63,6 +64,8 @@ func (m *Model) updateLanding(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch m.landing.view {
 	case viewSettings:
 		return m.updateSettings(msg)
+	case viewLayouts:
+		return m.updateLayouts(msg)
 	default:
 		return m.updateMenu(msg)
 	}
@@ -79,6 +82,9 @@ func (m *Model) updateMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		switch m.landing.cursor {
 		case menuStart:
 			m.startLesson()
+		case menuLayout:
+			m.landing.view = viewLayouts
+			m.landing.cursor = 0
 		case menuSettings:
 			m.landing.view = viewSettings
 			m.landing.cursor = 0
@@ -139,6 +145,8 @@ func (m *Model) viewLanding() string {
 	switch m.landing.view {
 	case viewSettings:
 		content = m.viewSettings()
+	case viewLayouts:
+		content = m.viewLayouts()
 	default:
 		content = m.viewMenu()
 	}
@@ -170,16 +178,29 @@ func (m *Model) viewMenu() string {
 	return strings.Join(blocks, "\n\n")
 }
 
-// menuRows renders the four menu rows with the cursor marker.
+// menuRows renders the five menu rows with the cursor marker.
 func (m *Model) menuRows() string {
-	labels := []string{"start lesson", "settings", "progress", "quit"}
-	lines := make([]string, 0, len(labels))
-	for i, label := range labels {
+	rows := []struct {
+		label string
+		value string
+	}{
+		{"start lesson", ""},
+		{"layout", m.data.Settings.LayoutID},
+		{"settings", ""},
+		{"progress", ""},
+		{"quit", ""},
+	}
+	lines := make([]string, 0, len(rows))
+	for i, row := range rows {
 		marker := "  "
 		if i == m.landing.cursor {
 			marker = "› "
 		}
-		line := fitWidth(marker+label, m.width)
+		line := marker + row.label
+		if row.value != "" {
+			line = fmt.Sprintf("%s%-14s %s", marker, row.label, row.value)
+		}
+		line = fitWidth(line, m.width)
 		if i == m.landing.cursor {
 			line = m.styles.current.Render(line)
 		}
@@ -213,6 +234,71 @@ func (m *Model) viewSettings() string {
 	}
 	b.WriteString("\n" + m.styles.footer.Render(fitWidth("←→ change · esc back", m.width)))
 	return b.String()
+}
+
+// updateLayouts handles keys on the layout picker.
+func (m *Model) updateLayouts(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	list := m.set.List()
+	switch msg.Type {
+	case tea.KeyUp:
+		m.landing.cursor = (m.landing.cursor + len(list) - 1) % len(list)
+	case tea.KeyDown:
+		m.landing.cursor = (m.landing.cursor + 1) % len(list)
+	case tea.KeyEnter:
+		if m.landing.cursor >= 0 && m.landing.cursor < len(list) {
+			m.selectLayout(list[m.landing.cursor])
+		}
+	case tea.KeyEsc:
+		m.landing.view = viewMenu
+		m.landing.cursor = 0
+	}
+	return m, nil
+}
+
+// viewLayouts renders the board picker: one row per shipped layout with the
+// active board marked, followed by that board's own unlock progress.
+func (m *Model) viewLayouts() string {
+	var b strings.Builder
+	b.WriteString(m.styles.title.Render(fitWidth("layout", m.width)))
+	b.WriteString("\n\n")
+	profiles := m.set.List()
+	for i, p := range profiles {
+		marker := "  "
+		if i == m.landing.cursor {
+			marker = "› "
+		}
+		active := "  "
+		if p.ID == m.data.Settings.LayoutID {
+			active = "* "
+		}
+		progress := "not started"
+		if entry, ok := m.data.Settings.Progress[p.ID]; ok {
+			rows := p.RowsUnlocked(p.UnlockedKeys(entry.Unlocked))
+			progress = fmt.Sprintf("%d of %d rows", rows, len(p.UnlockGroups))
+		}
+		line := fmt.Sprintf("%s%s%-18s %-20s %s", marker, active, p.ID, p.Name, progress)
+		line = fitWidth(line, m.width)
+		if i == m.landing.cursor {
+			line = m.styles.current.Render(line)
+		}
+		b.WriteString(line + "\n")
+	}
+	b.WriteString("\n" + m.styles.footer.Render(fitWidth("enter select · esc back", m.width)))
+	return b.String()
+}
+
+// selectLayout activates a board: it persists the switch, re-resolves the
+// active profile, and returns to the menu. Selecting the already-active board
+// is a no-op.
+func (m *Model) selectLayout(p engine.LayoutProfile) {
+	if p.ID == m.data.Settings.LayoutID {
+		return
+	}
+	store.SetLayout(m.data, p.ID, p)
+	_ = store.Save(m.data)
+	m.profile = p
+	m.landing.view = viewMenu
+	m.landing.cursor = 0
 }
 
 // statusLine combines the active layout, row state, and recency into one

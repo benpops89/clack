@@ -395,6 +395,7 @@ func TestLandingInteractionWorksThroughUpdate(t *testing.T) {
 	m := landingModel(t)
 	m.screen = screenLanding
 	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m.Update(tea.KeyMsg{Type: tea.KeyDown})
 	if m.landing.cursor != menuSettings {
 		t.Fatalf("cursor = %d, want %d", m.landing.cursor, menuSettings)
 	}
@@ -443,6 +444,33 @@ func TestNewHonoursPersistedLayout(t *testing.T) {
 		for i := 0; i < len(w); i++ {
 			if !strings.Contains("aoeuidhtns", w[i:i+1]) {
 				t.Fatalf("word %q uses locked letter %q", w, w[i:i+1])
+			}
+		}
+	}
+}
+
+func TestAllRowsUnlockedLessonsUseWholeAlphabet(t *testing.T) {
+	set := testProfiles(t)
+	m := landingModel(t)
+	m.set = set
+	p, _ := set.Get("colemak-dhm-corne")
+	if err := p.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	full := ""
+	for _, g := range p.UnlockGroups {
+		full += g
+	}
+	m.data.Settings.Progress[p.ID] = store.LayoutProgress{Unlocked: full}
+	m.profile = p
+	if got := len(m.unlockedKeys()); got != 26 {
+		t.Fatalf("unlocked = %d keys, want 26", got)
+	}
+	m.startLesson()
+	for _, w := range m.words {
+		for i := 0; i < len(w); i++ {
+			if !strings.Contains(full, w[i:i+1]) {
+				t.Fatalf("word %q uses %q outside the unlocked alphabet", w, w[i:i+1])
 			}
 		}
 	}

@@ -58,6 +58,7 @@ func TestMenuEnterRoutes(t *testing.T) {
 		view   landingView
 	}{
 		{menuStart, screenPractice, viewMenu},
+		{menuLayout, screenLanding, viewLayouts},
 		{menuSettings, screenLanding, viewSettings},
 		{menuProgress, screenProgress, viewMenu},
 	}
@@ -158,7 +159,7 @@ func TestStatusLineRecency(t *testing.T) {
 
 func TestLandingLinesFitWidth(t *testing.T) {
 	for _, w := range []int{40, 50, 80} {
-		for _, view := range []landingView{viewMenu, viewSettings} {
+		for _, view := range []landingView{viewMenu, viewSettings, viewLayouts} {
 			m := landingModel(t)
 			m.set = testProfiles(t)
 			m.width, m.height = w, 24
@@ -222,5 +223,91 @@ func TestLandingViewShowsMenu(t *testing.T) {
 	}
 	if strings.Contains(out, "esc") {
 		t.Fatalf("menu advertises esc, which does nothing on the menu:\n%s", out)
+	}
+}
+
+func TestLayoutViewListsBoards(t *testing.T) {
+	m := landingModel(t)
+	m.landing.view = viewLayouts
+	out := m.viewLayouts()
+	for _, id := range []string{"colemak-dhm-corne", "colemak-standard", "dvorak-standard", "qwerty-standard"} {
+		if !strings.Contains(out, id) {
+			t.Fatalf("picker missing %q:\n%s", id, out)
+		}
+	}
+	if !strings.Contains(out, "* colemak-dhm-corne") {
+		t.Fatalf("active board not marked:\n%s", out)
+	}
+	if !strings.Contains(out, "not started") {
+		t.Fatalf("unstarted board not labelled:\n%s", out)
+	}
+}
+
+func TestLayoutSelectSwitchesPersistsAndResolves(t *testing.T) {
+	set := testProfiles(t)
+	m := landingModel(t)
+	m.set = set
+	m.landing.view = viewLayouts
+	m.landing.cursor = 2 // dvorak-standard by name order
+	p, ok := set.Get("dvorak-standard")
+	if !ok {
+		t.Fatal("dvorak-standard missing")
+	}
+	m.selectLayout(p)
+	if m.data.Settings.LayoutID != "dvorak-standard" || m.profile.ID != "dvorak-standard" {
+		t.Fatalf("layout %q profile %q", m.data.Settings.LayoutID, m.profile.ID)
+	}
+	if m.landing.view != viewMenu {
+		t.Fatalf("view = %d, want menu", m.landing.view)
+	}
+	loaded, err := store.Load(set.Default(), set.Get)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Settings.LayoutID != "dvorak-standard" {
+		t.Fatalf("persisted layout = %q", loaded.Settings.LayoutID)
+	}
+	m.startLesson()
+	for _, w := range m.words {
+		for i := 0; i < len(w); i++ {
+			if !strings.Contains("aoeuidhtns", w[i:i+1]) {
+				t.Fatalf("word %q uses %q outside the new board's unlocked keys", w, w[i:i+1])
+			}
+		}
+	}
+}
+
+func TestLayoutSelectOnActiveBoardIsNoOp(t *testing.T) {
+	set := testProfiles(t)
+	m := landingModel(t)
+	m.set = set
+	before := m.data.LayoutProgress()
+	p, _ := set.Get("colemak-dhm-corne")
+	m.selectLayout(p)
+	if m.data.LayoutProgress() != before {
+		t.Fatalf("active board re-seeded: %+v → %+v", before, m.data.LayoutProgress())
+	}
+}
+
+func TestLayoutEscCancels(t *testing.T) {
+	m := landingModel(t)
+	m.landing.view = viewLayouts
+	m.landing.cursor = 3
+	pressLanding(m, tea.KeyMsg{Type: tea.KeyEsc})
+	if m.landing.view != viewMenu || m.data.Settings.LayoutID != "colemak-dhm-corne" {
+		t.Fatalf("view %d layout %q", m.landing.view, m.data.Settings.LayoutID)
+	}
+}
+
+func TestCtrlPReturnsToSameView(t *testing.T) {
+	m := landingModel(t)
+	m.landing.view = viewLayouts
+	pressLanding(m, tea.KeyMsg{Type: tea.KeyCtrlP})
+	if m.screen != screenProgress {
+		t.Fatalf("screen = %d, want progress", m.screen)
+	}
+	m.updateProgress(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.screen != screenLanding || m.landing.view != viewLayouts {
+		t.Fatalf("screen %d view %d, want landing/layouts", m.screen, m.landing.view)
 	}
 }
