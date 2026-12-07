@@ -157,18 +157,22 @@ func (m *Model) viewLanding() string {
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, content)
 }
 
+// blurb is the one-line description under the wordmark. The banner is rendered
+// to its width so the two edges line up.
+const blurb = "a terminal trainer for learning a keyboard layout"
+
 // viewMenu renders the main menu: banner, blurb, rows, status line, and hints.
 func (m *Model) viewMenu() string {
 	var blocks []string
 	if m.width >= 60 && m.height >= 20 {
 		var bannerText strings.Builder
-		for _, line := range banner() {
+		for _, line := range banner(lipgloss.Width(blurb)) {
 			bannerText.WriteString(m.styles.title.Render(fitWidth(line, m.width)) + "\n")
 		}
 		blocks = append(blocks, strings.TrimRight(bannerText.String(), "\n"))
 	}
 	if m.width >= 50 {
-		blocks = append(blocks, fitWidth("a terminal trainer for learning a keyboard layout", m.width))
+		blocks = append(blocks, fitWidth(blurb, m.width))
 	}
 	blocks = append(blocks, m.menuRows())
 	if m.width >= 50 && m.height >= 12 {
