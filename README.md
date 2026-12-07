@@ -56,7 +56,45 @@ Bottom: z x c d v   k h
 
 All ten home-row letters (`arstgmneio`) are initially available. The top row
 unlocks as a group once the newest row has proven itself, followed by the
-bottom row. Other layouts and keyboard profiles are future work.
+bottom row. This is the default board; see [Keyboard
+layouts](#keyboard-layouts) for the others.
+
+## Keyboard layouts
+
+clack ships four boards. Each starts with its home row unlocked and expands from
+there:
+
+| id | name | starting row |
+| --- | --- | --- |
+| `colemak-dhm-corne` | Colemak-DHm · Corne | `arstgmneio` |
+| `colemak-standard` | Colemak | `arstdhneio` |
+| `dvorak-standard` | Dvorak | `aoeuidhtns` |
+| `qwerty-standard` | QWERTY | `asdfghjkl` |
+
+`--list-layouts` prints them, marking the default with `*`:
+
+```text
+* colemak-dhm-corne	Colemak-DHm · Corne
+  colemak-standard	Colemak
+  dvorak-standard	Dvorak
+  qwerty-standard	QWERTY
+```
+
+`--layout <id>` switches boards, saves the choice, and starts clack on that
+board:
+
+    clack --layout dvorak-standard
+
+Unlock progress is tracked per board, so switching back to a board resumes the
+row you had reached there. Speed, accuracy and history are shared across every
+board.
+
+To add a board, add `internal/layouts/data/<id>.yaml` to the registry with its
+id, name, rows, initial keys and unlock groups. Rebuild, then run
+`mise exec -- go test ./internal/layouts` to check it.
+
+Layouts map letters only. clack trains the keys a–z plus space, and does not
+type digits or punctuation.
 
 ## Unlock requirements
 
