@@ -103,18 +103,23 @@ func TestMenuQuitRowQuits(t *testing.T) {
 
 func TestSettingsCyclesAndPersists(t *testing.T) {
 	m := landingModel(t)
+	m.set = testProfiles(t)
 	m.landing.view = viewSettings
 	m.landing.cursor = settingsToken
 	pressLanding(m, tea.KeyMsg{Type: tea.KeyRight})
 	if m.data.Settings.TokenMode != engine.TokenShort {
 		t.Fatalf("token mode = %q, want short", m.data.Settings.TokenMode)
 	}
-	loaded, err := store.Load(engine.DefaultLayout(), func(string) (engine.LayoutProfile, bool) { return engine.LayoutProfile{}, false })
-	_ = loaded
-	_ = err
+	loaded, err := store.Load(m.set.Default(), m.set.Get)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Settings.TokenMode != engine.TokenShort {
+		t.Fatalf("persisted mode = %q, want short", loaded.Settings.TokenMode)
+	}
 	pressLanding(m, tea.KeyMsg{Type: tea.KeyLeft})
 	if m.data.Settings.TokenMode != engine.TokenBigrams {
-		t.Fatalf("token mode = %q, want bigrams", m.data.Settings.TokenMode)
+		t.Fatalf("token mode = %q, want bigrams after left", m.data.Settings.TokenMode)
 	}
 	m.landing.cursor = settingsWeight
 	pressLanding(m, tea.KeyMsg{Type: tea.KeyRight})
@@ -124,7 +129,7 @@ func TestSettingsCyclesAndPersists(t *testing.T) {
 }
 ```
 
-Do not guess the persistence reload: reuse the pattern already in `TestLandingCyclesTokenModeAndPersists`, keeping that test's store-load helper, and assert the reloaded token mode. Delete the direct `cycleLandingValue` calls, which no longer exist.
+This replaces today's `TestLandingCyclesTokenModeAndPersists` and `TestLandingCyclesWeighting`, which drove `cycleLandingValue` directly; that function is renamed `cycleSetting` and the tests now drive it through the settings view.
 
 ```go
 func TestEscFromSettingsReturnsToMenu(t *testing.T) {
