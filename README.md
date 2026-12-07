@@ -23,22 +23,29 @@ Keys:
 - `ctrl+p` — key progress
 - `ctrl+c` — quit
 - `enter` — next lesson (results screen)
-- `esc` — go back
+- `esc` — back to the hub
 
 ## Landing screen
 
-clack opens on a hub showing the banner, WPM and accuracy sparklines for your
-last 20 sessions, your learning state (rows unlocked, gate progress, focus key),
-and a lesson-setup menu.
+clack opens on a hub: the banner, a one-line blurb, a five-row menu, and a
+single muted status line. The five rows are:
 
-- `↑`/`↓` — move between menu rows
-- `←`/`→` — change token length or weighting (saved immediately)
-- `enter` — start a lesson
-- `ctrl+p` — key progress
-- `ctrl+c` — quit
+- `start lesson` — begin a lesson with the current settings
+- `layout` — open the board picker: choose a board, see how many of its rows are
+  unlocked. `enter` selects, `esc` goes back
+- `settings` — open the settings sub-view: token length and weighting. `←`/`→`
+  changes the value (saved immediately), `esc` goes back
+- `progress` — key progress, same as `ctrl+p`
+- `quit` — leave clack
+
+`↑`/`↓` move between rows, `enter` selects, and `q` quits.
+
+The muted status line under the menu shows `board · row · recency`, e.g.
+`colemak-dhm-corne · home row · yesterday`. Charts and sparklines are gone; the
+hub is menu-first.
 
 `esc` from practice abandons the current lesson without saving; `esc` from the
-results screen returns to the landing screen.
+results screen returns to the hub. The practice and results footers name it.
 
 Typing: letters a–z and space. The cursor advances only on the correct key;
 wrong presses are counted against the key you should have pressed and remain

@@ -63,12 +63,12 @@ func (m *Model) viewPractice() string {
 	r := m.runner.Result()
 	var b strings.Builder
 	b.WriteString(m.styles.header.Render(fmt.Sprintf(
-		"%s · %s · target %d · %d wpm · %.0f%% acc",
+		"%s · %s · %d chars · %d wpm · %.0f%% acc",
 		m.data.Settings.Mode, m.data.Settings.TokenMode, m.data.Settings.LessonLen, int(r.WPM), r.Accuracy*100,
 	)))
 	b.WriteString("\n\n")
 	b.WriteString(m.renderText())
-	b.WriteString("\n" + m.styles.footer.Render("ctrl+l length · Tab weighting · ctrl+p progress · ctrl+c quit"))
+	b.WriteString("\n" + m.styles.footer.Render("ctrl+l length · Tab weighting · ctrl+p progress · esc hub · ctrl+c quit"))
 	if m.width <= 0 || m.height <= 0 {
 		return b.String()
 	}

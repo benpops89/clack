@@ -110,7 +110,7 @@ func TestViewPracticeCentered(t *testing.T) {
 	lines := strings.Split(v, "\n")
 	headerIdx, footerIdx := -1, -1
 	for i, ln := range lines {
-		if strings.Contains(ln, "target") {
+		if strings.Contains(ln, "chars") {
 			headerIdx = i
 		}
 		if strings.Contains(ln, "ctrl+c quit") {
@@ -473,5 +473,30 @@ func TestAllRowsUnlockedLessonsUseWholeAlphabet(t *testing.T) {
 				t.Fatalf("word %q uses %q outside the unlocked alphabet", w, w[i:i+1])
 			}
 		}
+	}
+}
+
+func TestPracticeHeaderShowsChars(t *testing.T) {
+	m := landingModel(t)
+	m.words = []string{"a"}
+	m.runner = engine.NewRunner(m.words, m.keyMap())
+	m.screen = screenPractice
+	out := m.viewPractice()
+	if !strings.Contains(out, "chars") || strings.Contains(out, "target") {
+		t.Fatalf("header = %q, want chars and no target", out)
+	}
+}
+
+func TestFootersMentionEsc(t *testing.T) {
+	m := landingModel(t)
+	m.words = []string{"a"}
+	m.runner = engine.NewRunner(m.words, m.keyMap())
+	m.screen = screenPractice
+	if !strings.Contains(m.viewPractice(), "esc") {
+		t.Fatal("practice footer does not name esc")
+	}
+	m.result = engine.SessionStats{WPM: 30, Accuracy: 0.95}
+	if !strings.Contains(m.viewResults(), "esc") {
+		t.Fatal("results footer does not name esc")
 	}
 }

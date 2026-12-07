@@ -38,7 +38,7 @@ func (m *Model) viewResults() string {
 	if m.unlockedGroup != "" {
 		b.WriteString("\n" + m.styles.title.Render("Unlocked: "+m.unlockedGroup) + "\n")
 	}
-	b.WriteString("\n" + m.styles.footer.Render("enter next lesson · ctrl+p progress · ctrl+c quit"))
+	b.WriteString("\n" + m.styles.footer.Render("enter next lesson · ctrl+p progress · esc hub · ctrl+c quit"))
 	return b.String()
 }
 
