@@ -84,7 +84,7 @@ func (m *Model) updateMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.startLesson()
 		case menuLayout:
 			m.landing.view = viewLayouts
-			m.landing.cursor = 0
+			m.landing.cursor = m.activeLayoutIndex()
 		case menuSettings:
 			m.landing.view = viewSettings
 			m.landing.cursor = 0
@@ -253,6 +253,17 @@ func (m *Model) updateLayouts(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.landing.cursor = 0
 	}
 	return m, nil
+}
+
+// activeLayoutIndex returns the picker row of the active board, so the picker
+// opens on the board that is in use rather than on the first row.
+func (m *Model) activeLayoutIndex() int {
+	for i, p := range m.set.List() {
+		if p.ID == m.data.Settings.LayoutID {
+			return i
+		}
+	}
+	return 0
 }
 
 // viewLayouts renders the board picker: one row per shipped layout with the

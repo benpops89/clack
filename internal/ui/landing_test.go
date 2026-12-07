@@ -382,3 +382,27 @@ func TestCtrlPReturnsToSameView(t *testing.T) {
 		t.Fatalf("screen %d view %d, want landing/layouts", m.screen, m.landing.view)
 	}
 }
+
+func TestLayoutPickerOpensOnActiveBoard(t *testing.T) {
+	set := testProfiles(t)
+	m := landingModel(t)
+	m.set = set
+	m.data.Settings.LayoutID = "dvorak-standard"
+	m.landing.cursor = menuLayout
+	pressLanding(m, tea.KeyMsg{Type: tea.KeyEnter})
+	if m.landing.view != viewLayouts {
+		t.Fatalf("view = %d, want picker", m.landing.view)
+	}
+	want := 0
+	for i, p := range set.List() {
+		if p.ID == "dvorak-standard" {
+			want = i
+		}
+	}
+	if m.landing.cursor != want {
+		t.Fatalf("cursor = %d, want %d (the active board)", m.landing.cursor, want)
+	}
+	if out := m.viewLayouts(); !strings.Contains(out, "› * dvorak-standard") {
+		t.Fatalf("active row not marked and selected:\n%s", out)
+	}
+}
